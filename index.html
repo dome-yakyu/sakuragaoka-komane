@@ -877,6 +877,157 @@
     .stat-bar-label { width: 64px; font-weight: 800; }
     .stat-bar-track { flex: 1; height: 10px; background: #e6edf7; border-radius: 999px; overflow: hidden; }
     .stat-bar-fill { height: 100%; background: linear-gradient(90deg, var(--crimson) 0%, var(--gold) 100%); border-radius: 999px; }
+  
+    /* 4-column Horizontal Weekend Actions */
+    .weekend-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 7px;
+      margin-bottom: 10px;
+    }
+    .wk-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      background: linear-gradient(180deg, #ffffff 0%, #eef3fb 100%);
+      border: 1.5px solid #cbd8ec;
+      border-bottom: 4px solid #aebfd9;
+      border-radius: 12px;
+      padding: 10px 4px;
+      cursor: pointer;
+      color: var(--navy);
+      font-size: 12px;
+      font-weight: 900;
+      position: relative;
+      transition: transform 0.08s ease;
+    }
+    .wk-btn:active:not(:disabled) { transform: translateY(2px); border-bottom-width: 2px; }
+    .wk-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .wk-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.4), 0 2px 4px rgba(0,0,0,0.15);
+    }
+    .wk-lock {
+      font-size: 9px;
+      background: #64748b;
+      color: #ffffff;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-weight: 800;
+    }
+
+    /* Stat Next-Level Sub-Gauge */
+    .stat-block { margin-bottom: 8px; }
+    .stat-sub-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding-left: 72px;
+      margin-top: 2px;
+    }
+    .stat-sub-track {
+      flex: 1;
+      height: 5px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .stat-sub-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #38bdf8 0%, #2563eb 100%);
+      border-radius: 999px;
+    }
+    .stat-sub-txt {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-muted);
+      min-width: 68px;
+      text-align: right;
+    }
+
+    /* Eikan Nine Style Scout Cards */
+    .eikan-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .eikan-card {
+      background: linear-gradient(180deg, #ffffff 0%, #f1f6fd 100%);
+      border: 1.5px solid #bfd0ea;
+      border-bottom: 3px solid #8fa9d1;
+      border-radius: 11px;
+      padding: 8px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      transition: transform 0.08s ease;
+    }
+    .eikan-card:active { transform: scale(0.97); }
+    .eikan-card.committed {
+      background: linear-gradient(180deg, #fffdf0 0%, #fef3c7 100%);
+      border-color: var(--gold);
+      border-bottom-color: var(--gold-edge);
+    }
+    .eikan-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px;
+    }
+    .eikan-pos {
+      font-size: 10px;
+      font-weight: 900;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--navy);
+      color: #ffffff;
+    }
+    .eikan-trait {
+      font-size: 9px;
+      font-weight: 800;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: #fee2e2;
+      color: #b91c1c;
+    }
+    .eikan-aff-track {
+      height: 6px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .eikan-aff-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #fb7185 0%, #e11d48 100%);
+    }
+    .coach-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+      margin-top: 8px;
+    }
+    .coach-player-btn {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background: #f5f8fd;
+      border: 1.5px solid #cbd8ec;
+      border-radius: 10px;
+      padding: 6px 8px;
+      cursor: pointer;
+      text-align: left;
+    }
+    .coach-player-btn:active { background: #e8f0fe; }
   </style>
 </head>
 <body>
@@ -908,8 +1059,9 @@
 
     <div class="ap-bar">
       <div class="ap-dots">
-        <span>行動ポイント:</span>
+        <span>土日行動:</span>
         <span id="ap-dots-wrap"></span>
+        <span id="ap-rem-text" style="font-size:11px; color:var(--crimson);">残り4回</span>
       </div>
       <span class="pill-tag" id="next-match-tag">4月4週: 練習試合</span>
     </div>
@@ -921,56 +1073,44 @@
 
         <div class="card">
           <h2 class="sec-title">
-            <span class="sec-title-left"><span class="title-bar"></span><span>監督の今週の行動（週3回）</span></span>
+            <span class="sec-title-left"><span class="title-bar"></span><span>今週の行動（土日 4回）</span></span>
+            <span class="pill-tag" id="home-ap-pill">残り 4/4</span>
           </h2>
-          <div class="action-grid">
-            <button type="button" class="act-card-btn" id="act-coach">
-              <div class="act-left">
-                <div class="act-icon-box" style="background: linear-gradient(180deg, #ff6b88 0%, #d92b4b 100%);">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-                </div>
-                <div>
-                  <div class="act-title">練習方針＆選手への声かけ</div>
-                  <div class="act-desc">性格に合った言葉と個別指導で能力アップ</div>
-                </div>
+          <div class="weekend-grid">
+            <button type="button" class="wk-btn" id="act-coach">
+              <div class="wk-icon" style="background: linear-gradient(180deg, #ff6b88 0%, #d92b4b 100%);">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
               </div>
-              <span class="ap-cost">1回</span>
+              <span>指導</span>
             </button>
-
-            <button type="button" class="act-card-btn" id="act-scout">
-              <div class="act-left">
-                <div class="act-icon-box" style="background: linear-gradient(180deg, #4b96ff 0%, #1d6ef0 100%);">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                </div>
-                <div>
-                  <div class="act-title">県内中学へスカウト（カード）</div>
-                  <div class="act-desc">カードめくりで逸材を発掘し内定を狙う</div>
-                </div>
+            <button type="button" class="wk-btn" id="act-practice-match">
+              <div class="wk-icon" style="background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6c2.5 2.5 2.5 10.3 0 12.8M18.4 5.6c-2.5 2.5-2.5 10.3 0 12.8"/></svg>
               </div>
-              <span class="ap-cost">1回</span>
+              <span>練習試合</span>
             </button>
-
-            <button type="button" class="act-card-btn" id="act-school">
-              <div class="act-left">
-                <div class="act-icon-box" style="background: linear-gradient(180deg, #ffc44d 0%, #e09100 100%);">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/></svg>
-                </div>
-                <div>
-                  <div class="act-title">学校・OB会と交渉（部費）</div>
-                  <div class="act-desc">活動資金を獲得し設備投資に備える</div>
-                </div>
+            <button type="button" class="wk-btn" id="act-interact" disabled>
+              <div class="wk-icon" style="background: #94a3b8;">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
               </div>
-              <span class="ap-cost">1回</span>
+              <span>交流</span>
+              <span class="wk-lock">未開放</span>
+            </button>
+            <button type="button" class="wk-btn" id="act-scout">
+              <div class="wk-icon" style="background: linear-gradient(180deg, #4b96ff 0%, #1d6ef0 100%);">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              </div>
+              <span>スカウト</span>
             </button>
           </div>
-
-          <button type="button" class="btn-3d-primary" id="btn-next-week">次の週へ進む</button>
+          <div style="font-size:11px; color:var(--text-muted); text-align:center;">
+            平日は自動で全体練習が進みます。土日4回の行動を終えると次の週へ進みます。
+          </div>
         </div>
 
         <div class="card">
           <h2 class="sec-title">
             <span class="sec-title-left"><span class="title-bar"></span><span>活動日誌</span></span>
-            <button type="button" class="btn-3d-blue" id="btn-quick-match">今すぐ練習試合</button>
           </h2>
           <div class="log-list" id="home-logs"></div>
         </div>
@@ -1067,10 +1207,17 @@
       <section id="tab-club" class="hidden">
         <div class="card">
           <h2 class="sec-title">
-            <span class="sec-title-left"><span class="title-bar"></span><span>設備投資</span></span>
+            <span class="sec-title-left"><span class="title-bar"></span><span>設備投資・部費交渉</span></span>
             <span class="pill-tag" id="club-budget-tag">部費 ¥30,000</span>
           </h2>
           <div id="facilities-list"></div>
+          <div style="margin-top:10px; padding-top:10px; border-top:1px solid #d5dfec; display:flex; justify-content:space-between; align-items:center;">
+            <div>
+              <div style="font-size:12px; font-weight:800;">学校・OB会と交渉（週1回）</div>
+              <div style="font-size:11px; color:var(--text-muted);">活動資金を獲得して設備投資に回せます</div>
+            </div>
+            <button type="button" class="btn-3d-blue" id="act-school">交渉する</button>
+          </div>
         </div>
         <div class="card">
           <h2 class="sec-title"><span class="sec-title-left"><span class="title-bar"></span><span>スカウト内定済みの中学生</span></span></h2>
@@ -1147,48 +1294,61 @@
         { id: 'ts', name: 'ツーシーム', abbr: '2シーム', dir: '右' }
       ];
 
+      const PREFECTURES = [
+        '北海道', '青森', '岩手', '宮城', '秋田', '山形', '福島',
+        '茨城', '栃木', '群馬', '埼玉', '千葉', '東京', '神奈川',
+        '新潟', '富山', '石川', '福井', '山梨', '長野', '岐阜',
+        '静岡', '愛知', '三重', '滋賀', '京都', '大阪', '兵庫',
+        '奈良', '和歌山', '鳥取', '島根', '岡山', '広島', '山口',
+        '徳島', '香川', '愛媛', '高知', '福岡', '佐賀', '長崎',
+        '熊本', '大分', '宮崎', '鹿児島', '沖縄'
+      ];
+
+      const QUICK_PREFS = ['千葉', '東京', '神奈川', '大阪', '愛知', '福岡'];
+
+      const PRACTICE_OPPONENTS = [
+        '青葉台女子', '桜南学園', '白百合商業', '海浜高校', '北斗学院', '橘商業', '緑ヶ丘実業'
+      ];
+
       function getPitchAbbr(pid) {
         const f = PITCH_CATALOG.find(x => x.id === pid);
         return f ? f.abbr : pid;
       }
 
       const INITIAL_PLAYERS = [
-        // 投手入学者（球速・制球・スタミナ・変化球）
-        { id: 1, name: '星野 葵', grade: 3, pos: '投', role: 'pitcher', personality: '熱血', velocity: 76, control: 68, stamina: 74, pitches: ['st', 'sl', 'cb', 'fk'], hair: 'ponytail', hairColor: '#23293a', skin: '#fde2cf' },
-        { id: 10, name: '水野 詩織', grade: 2, pos: '投', role: 'pitcher', personality: '真面目', velocity: 65, control: 72, stamina: 62, pitches: ['st', 'ct', 'ch'], hair: 'bob', hairColor: '#2c2f3e', skin: '#ffe7d6' },
-        // 野手入学者（パワー・ミート・走力・守備）＋DH制対応の9名
-        { id: 2, name: '橘 凛', grade: 3, pos: '捕', role: 'fielder', personality: 'クール', power: 60, meet: 65, speed: 46, defense: 72, hair: 'bob', hairColor: '#3b2b27', skin: '#fce0cc' },
-        { id: 3, name: '白石 美咲', grade: 2, pos: '一', role: 'fielder', personality: 'お調子者', power: 74, meet: 62, speed: 44, defense: 55, hair: 'long', hairColor: '#4a3228', skin: '#ffe7d6' },
-        { id: 4, name: '川村 優奈', grade: 2, pos: '二', role: 'fielder', personality: '真面目', power: 42, meet: 64, speed: 68, defense: 66, hair: 'short', hairColor: '#22222c', skin: '#fadcc6' },
-        { id: 5, name: '早川 楓', grade: 3, pos: '三', role: 'fielder', personality: '熱血', power: 64, meet: 68, speed: 56, defense: 61, hair: 'ponytail', hairColor: '#5c3b2e', skin: '#fde2cf' },
-        { id: 6, name: '森本 ひなた', grade: 1, pos: '遊', role: 'fielder', personality: 'お調子者', power: 45, meet: 58, speed: 75, defense: 68, hair: 'twin', hairColor: '#2b2430', skin: '#ffe7d6' },
-        { id: 7, name: '高橋 彩花', grade: 2, pos: '左', role: 'fielder', personality: 'クール', power: 58, meet: 61, speed: 62, defense: 54, hair: 'bob', hairColor: '#45302a', skin: '#fadcc6' },
-        { id: 8, name: '藤原 琴音', grade: 3, pos: '中', role: 'fielder', personality: '真面目', power: 52, meet: 66, speed: 74, defense: 70, hair: 'short', hairColor: '#202633', skin: '#fde2cf' },
-        { id: 9, name: '佐伯 芽衣', grade: 1, pos: '右', role: 'fielder', personality: '熱血', power: 56, meet: 52, speed: 60, defense: 53, hair: 'long', hairColor: '#523a32', skin: '#fce0cc' },
-        { id: 11, name: '小泉 遥', grade: 2, pos: 'DH', role: 'fielder', personality: 'お調子者', power: 73, meet: 57, speed: 48, defense: 38, hair: 'twin', hairColor: '#3d2c28', skin: '#fce0cc' }
-      ];
-
-      const SCOUT_POOL = [
-        { name: '綾瀬 まどか', school: '市立第一中', pos: '投', role: 'pitcher', personality: 'クール', rank: 'A', desc: '最速122km/hを投げる県内屈指の左腕。感情を表に出さない。' },
-        { name: '黒木 りんか', school: '桜南中', pos: '遊', role: 'fielder', personality: 'お調子者', rank: 'A', desc: '全国大会経験のある俊足ショート。褒められて伸びるタイプ。' },
-        { name: '宮本 沙羅', school: '北谷中', pos: '捕', role: 'fielder', personality: '真面目', rank: 'B', desc: 'ノートに配球をびっしり書く頭脳派捕手。丁寧な説明に弱い。' },
-        { name: '五十嵐 燃', school: '東中', pos: '三', role: 'fielder', personality: '熱血', rank: 'A', desc: '中学通算14本塁打のスラッガー。熱い言葉で即決する。' },
-        { name: '新井 くるみ', school: '港中', pos: '中', role: 'fielder', personality: '真面目', rank: 'B', desc: '守備範囲の広さが自慢。進学後の環境を重視している。' }
+        // 投手（球速・制球・スタミナ・変化球 breakingVal: 11〜99）
+        { id: 1, name: '星野 葵', grade: 3, pos: '投', role: 'pitcher', personality: '熱血', velocity: 76.0, control: 68.0, stamina: 74.0, breakingVal: 42.0, pitches: ['st', 'sl', 'cb', 'fk'], hair: 'ponytail', hairColor: '#23293a', skin: '#fde2cf' },
+        { id: 10, name: '水野 詩織', grade: 2, pos: '投', role: 'pitcher', personality: '真面目', velocity: 65.0, control: 72.0, stamina: 62.0, breakingVal: 34.0, pitches: ['st', 'ct', 'ch'], hair: 'bob', hairColor: '#2c2f3e', skin: '#ffe7d6' },
+        // 野手（パワー・ミート・走力・守備）＋DH制対応の9名
+        { id: 2, name: '橘 凛', grade: 3, pos: '捕', role: 'fielder', personality: 'クール', power: 60.0, meet: 65.0, speed: 46.0, defense: 72.0, hair: 'bob', hairColor: '#3b2b27', skin: '#fce0cc' },
+        { id: 3, name: '白石 美咲', grade: 2, pos: '一', role: 'fielder', personality: 'お調子者', power: 74.0, meet: 62.0, speed: 44.0, defense: 55.0, hair: 'long', hairColor: '#4a3228', skin: '#ffe7d6' },
+        { id: 4, name: '川村 優奈', grade: 2, pos: '二', role: 'fielder', personality: '真面目', power: 42.0, meet: 64.0, speed: 68.0, defense: 66.0, hair: 'short', hairColor: '#22222c', skin: '#fadcc6' },
+        { id: 5, name: '早川 楓', grade: 3, pos: '三', role: 'fielder', personality: '熱血', power: 64.0, meet: 68.0, speed: 56.0, defense: 61.0, hair: 'ponytail', hairColor: '#5c3b2e', skin: '#fde2cf' },
+        { id: 6, name: '森本 ひなた', grade: 1, pos: '遊', role: 'fielder', personality: 'お調子者', power: 45.0, meet: 58.0, speed: 75.0, defense: 68.0, hair: 'twin', hairColor: '#2b2430', skin: '#ffe7d6' },
+        { id: 7, name: '高橋 彩花', grade: 2, pos: '左', role: 'fielder', personality: 'クール', power: 58.0, meet: 61.0, speed: 62.0, defense: 54.0, hair: 'bob', hairColor: '#45302a', skin: '#fadcc6' },
+        { id: 8, name: '藤原 琴音', grade: 3, pos: '中', role: 'fielder', personality: '真面目', power: 52.0, meet: 66.0, speed: 74.0, defense: 70.0, hair: 'short', hairColor: '#202633', skin: '#fde2cf' },
+        { id: 9, name: '佐伯 芽衣', grade: 1, pos: '右', role: 'fielder', personality: '熱血', power: 56.0, meet: 52.0, speed: 60.0, defense: 53.0, hair: 'long', hairColor: '#523a32', skin: '#fce0cc' },
+        { id: 11, name: '小泉 遥', grade: 2, pos: 'DH', role: 'fielder', personality: 'お調子者', power: 73.0, meet: 57.0, speed: 48.0, defense: 38.0, hair: 'twin', hairColor: '#3d2c28', skin: '#fce0cc' }
       ];
 
       let state = loadState();
       let audioCtx = null;
+      let coachTargetId = null;
 
       function createDefaultState() {
         return {
           weekIndex: 0,
-          ap: 3,
+          ap: 4,
           budget: 30000,
           groundLv: 1,
           machineLv: 1,
+          weeklyNegotiated: false,
           soundOn: true,
           subMode: null,
-          scoutCandidate: null,
+          coachResult: null,
+          scoutPref: '千葉',
+          prefectureScouts: {},
+          scoutResult: null,
           scouted: [],
           weekActions: [],
           pendingWeekReport: null,
@@ -1197,10 +1357,51 @@
           starterId: 1,
           preMatch: null,
           logs: [
-            { text: '監督に就任！DH制・投手野手分離オーダーで甲子園を目指そう。', type: 'event' }
+            { text: '監督に就任！平日自動練習＋土日4回の行動で甲子園を目指そう。', type: 'event' }
           ],
           match: null
         };
+      }
+
+      function syncPitchArray(p) {
+        if (p.role !== 'pitcher') return;
+        if (typeof p.breakingVal !== 'number' || isNaN(p.breakingVal)) {
+          const cnt = Array.isArray(p.pitches) ? p.pitches.length : 1;
+          p.breakingVal = Math.max(11, Math.min(99, cnt * 10));
+        }
+        p.breakingVal = Math.max(11, Math.min(99, p.breakingVal));
+        if (!Array.isArray(p.pitches) || p.pitches.length === 0) p.pitches = ['st'];
+        const targetCount = Math.max(1, Math.min(PITCH_CATALOG.length, Math.floor(p.breakingVal / 10)));
+        const newlyLearned = [];
+        while (p.pitches.length < targetCount) {
+          const unlearned = PITCH_CATALOG.filter(x => !p.pitches.includes(x.id));
+          if (unlearned.length === 0) break;
+          const np = unlearned[Math.floor(Math.random() * unlearned.length)];
+          p.pitches.push(np.id);
+          newlyLearned.push(np.abbr);
+        }
+        return newlyLearned;
+      }
+
+      function migrateState(parsed) {
+        if (typeof parsed.ap !== 'number' || parsed.ap > 4) parsed.ap = 4;
+        if (!parsed.scoutPref) parsed.scoutPref = '千葉';
+        if (!parsed.prefectureScouts || typeof parsed.prefectureScouts !== 'object') parsed.prefectureScouts = {};
+        if (typeof parsed.weeklyNegotiated !== 'boolean') parsed.weeklyNegotiated = false;
+        parsed.players.forEach(p => {
+          if (p.role === 'pitcher') {
+            if (typeof p.velocity !== 'number') p.velocity = 60;
+            if (typeof p.control !== 'number') p.control = 60;
+            if (typeof p.stamina !== 'number') p.stamina = 60;
+            syncPitchArray(p);
+          } else {
+            if (typeof p.power !== 'number') p.power = 55;
+            if (typeof p.meet !== 'number') p.meet = 55;
+            if (typeof p.speed !== 'number') p.speed = 55;
+            if (typeof p.defense !== 'number') p.defense = 55;
+          }
+        });
+        return parsed;
       }
 
       function loadState() {
@@ -1208,7 +1409,9 @@
           const raw = localStorage.getItem(STORAGE_KEY);
           if (raw) {
             const parsed = JSON.parse(raw);
-            if (parsed && Array.isArray(parsed.players) && parsed.players.every(p => p.role)) return parsed;
+            if (parsed && Array.isArray(parsed.players) && parsed.players.every(p => p.role)) {
+              return migrateState(parsed);
+            }
           }
         } catch (e) {}
         return createDefaultState();
@@ -1245,18 +1448,24 @@
       }
 
       function getRank(val) {
-        if (val >= 90) return 'S';
-        if (val >= 80) return 'A';
-        if (val >= 70) return 'B';
-        if (val >= 60) return 'C';
-        if (val >= 50) return 'D';
-        if (val >= 40) return 'E';
-        if (val >= 30) return 'F';
+        const iv = Math.floor(val);
+        if (iv >= 90) return 'S';
+        if (iv >= 80) return 'A';
+        if (iv >= 70) return 'B';
+        if (iv >= 60) return 'C';
+        if (iv >= 50) return 'D';
+        if (iv >= 40) return 'E';
+        if (iv >= 30) return 'F';
         return 'G';
       }
 
-      function getPitchRank(pitches) {
-        const cnt = Array.isArray(pitches) ? pitches.length : 1;
+      function getBreakingCount(p) {
+        if (typeof p.breakingVal === 'number') return Math.floor(p.breakingVal / 10);
+        return Array.isArray(p.pitches) ? p.pitches.length : 1;
+      }
+
+      function getPitchRank(pOrPitches) {
+        const cnt = Array.isArray(pOrPitches) ? pOrPitches.length : getBreakingCount(pOrPitches);
         if (cnt >= 9) return 'S';
         if (cnt === 8) return 'A';
         if (cnt === 7) return 'B';
@@ -1267,15 +1476,10 @@
         return 'G';
       }
 
-      function getPitchScore(pitches) {
-        const cnt = Array.isArray(pitches) ? pitches.length : 1;
-        const table = { 1: 15, 2: 25, 3: 35, 4: 45, 5: 55, 6: 65, 7: 75, 8: 85, 9: 95 };
-        return cnt >= 9 ? 95 : (table[cnt] || 20);
-      }
-
       function getPlayerOverall(p) {
         if (p.role === 'pitcher') {
-          return Math.round((p.velocity + p.control + p.stamina + getPitchScore(p.pitches)) / 4);
+          const bv = typeof p.breakingVal === 'number' ? p.breakingVal : (getBreakingCount(p) * 10);
+          return Math.round((p.velocity + p.control + p.stamina + bv) / 4);
         }
         return Math.round((p.power + p.meet + p.speed + p.defense) / 4);
       }
@@ -1288,6 +1492,17 @@
 
       function rankBadgeHTML(r) {
         return `<span class="rank-inline rank-${r}">${r}</span>`;
+      }
+
+      function addStatFloat(p, key, delta) {
+        const before = Number(p[key]) || (key === 'breakingVal' ? 11 : 40);
+        const after = Math.min(99, Math.round((before + delta) * 100) / 100);
+        p[key] = after;
+        let learned = [];
+        if (key === 'breakingVal') {
+          learned = syncPitchArray(p) || [];
+        }
+        return { before, after, learned };
       }
 
       function renderAvatarSVG(p, size) {
@@ -1317,6 +1532,165 @@
         if (state.logs.length > 25) state.logs.pop();
       }
 
+      function generatePrefectureScouts(pref) {
+        const lastNames = ['綾瀬', '黒木', '宮本', '五十嵐', '新井', '望月', '神崎', '結城', '櫻井', '松永', '天野', '椎名'];
+        const firstNames = ['まどか', 'りんか', '沙羅', '燃', 'くるみ', '美羽', '葵', '琴葉', '菜々子', '紗希', '千尋', '結愛'];
+        const hairs = ['ponytail', 'bob', 'short', 'long', 'twin'];
+        const hairColors = ['#23293a', '#3b2b27', '#4a3228', '#22222c', '#5c3b2e'];
+        const skins = ['#fde2cf', '#fce0cc', '#ffe7d6', '#fadcc6'];
+        const personalities = ['熱血', 'クール', '真面目', 'お調子者'];
+        const positions = ['投', '投', '捕', '遊', '三', '中'];
+        const traits = {
+          '投': ['好投手', '本格派', '技巧派'],
+          '捕': ['強肩捕手', '頭脳派'],
+          '遊': ['俊足巧打', '守備職人'],
+          '三': ['強打者', '長打力◎'],
+          '中': ['俊足', '広角打法']
+        };
+        const list = [];
+        for (let i = 0; i < 6; i++) {
+          const pos = positions[i];
+          const isPit = pos === '投';
+          const ln = lastNames[(pref.charCodeAt(0) + i * 3) % lastNames.length];
+          const fn = firstNames[(pref.charCodeAt(pref.length - 1) + i * 5) % firstNames.length];
+          const base = 52 + Math.floor(Math.random() * 24);
+          const ovrRank = getRank(base + 4);
+          const trArr = traits[pos] || ['好素材'];
+          const trait = trArr[i % trArr.length];
+          const baseObj = {
+            id: -(1000 + i + Math.floor(Math.random() * 90000)),
+            name: `${ln} ${fn}`,
+            school: `${pref}立第${i + 1}中`,
+            pref,
+            grade: 3,
+            pos,
+            role: isPit ? 'pitcher' : 'fielder',
+            personality: personalities[(i + pref.length) % personalities.length],
+            trait,
+            rank: ovrRank,
+            affinity: 0,
+            committed: false,
+            hair: hairs[i % hairs.length],
+            hairColor: hairColors[i % hairColors.length],
+            skin: skins[i % skins.length]
+          };
+          if (isPit) {
+            const bVal = (2 + Math.floor(Math.random() * 3)) * 10 + Math.floor(Math.random() * 7);
+            baseObj.velocity = base + Math.floor(Math.random() * 10);
+            baseObj.control = base + Math.floor(Math.random() * 8) - 2;
+            baseObj.stamina = base + Math.floor(Math.random() * 8) - 2;
+            baseObj.breakingVal = bVal;
+            baseObj.pitches = ['st'];
+            syncPitchArray(baseObj);
+          } else {
+            baseObj.power = base + Math.floor(Math.random() * 12) - 4;
+            baseObj.meet = base + Math.floor(Math.random() * 12) - 2;
+            baseObj.speed = base + Math.floor(Math.random() * 12) - 2;
+            baseObj.defense = base + Math.floor(Math.random() * 10) - 3;
+          }
+          list.push(baseObj);
+        }
+        return list;
+      }
+
+      function getPrefectureScouts(pref) {
+        if (!state.prefectureScouts[pref] || !Array.isArray(state.prefectureScouts[pref]) || state.prefectureScouts[pref].length !== 6) {
+          state.prefectureScouts[pref] = generatePrefectureScouts(pref);
+        }
+        return state.prefectureScouts[pref];
+      }
+
+      function advanceToNextWeek() {
+        const prevWeekLabel = getCalendarLabel(state.weekIndex);
+        const prevActions = Array.isArray(state.weekActions) ? [...state.weekActions] : [];
+        state.weekActions = [];
+        state.weekIndex += 1;
+        state.ap = 4;
+        state.weeklyNegotiated = false;
+        state.subMode = null;
+
+        // 平日自動練習（内部小数に加算）
+        const growths = [];
+        const bonus = (state.groundLv - 1) * 0.05;
+        state.players.forEach(p => {
+          const changes = [];
+          const rollSmall = () => Math.round((0.1 + Math.random() * 0.25 + bonus) * 10) / 10;
+          if (p.role === 'pitcher') {
+            if (Math.random() < 0.7 && p.velocity < 99) {
+              const d = rollSmall();
+              addStatFloat(p, 'velocity', d);
+              changes.push(`球速+${d.toFixed(1)}`);
+            }
+            if (Math.random() < 0.65 && p.control < 99) {
+              const d = rollSmall();
+              addStatFloat(p, 'control', d);
+              changes.push(`制球+${d.toFixed(1)}`);
+            }
+            if (Math.random() < 0.55 && p.stamina < 99) {
+              const d = rollSmall();
+              addStatFloat(p, 'stamina', d);
+              changes.push(`スタミナ+${d.toFixed(1)}`);
+            }
+            if (Math.random() < 0.55 && p.breakingVal < 99) {
+              const d = rollSmall();
+              const res = addStatFloat(p, 'breakingVal', d);
+              changes.push(`変化球+${d.toFixed(1)}${res.learned.length ? `(新:${res.learned.join(',')})` : ''}`);
+            }
+          } else {
+            if (Math.random() < 0.7 && p.meet < 99) {
+              const d = rollSmall();
+              addStatFloat(p, 'meet', d);
+              changes.push(`ミート+${d.toFixed(1)}`);
+            }
+            if (Math.random() < 0.6 && p.power < 99) {
+              const d = rollSmall();
+              addStatFloat(p, 'power', d);
+              changes.push(`パワー+${d.toFixed(1)}`);
+            }
+            if (Math.random() < 0.5 && p.speed < 99) {
+              const d = rollSmall();
+              addStatFloat(p, 'speed', d);
+              changes.push(`走力+${d.toFixed(1)}`);
+            }
+            if (Math.random() < 0.6 && p.defense < 99) {
+              const d = rollSmall();
+              addStatFloat(p, 'defense', d);
+              changes.push(`守備+${d.toFixed(1)}`);
+            }
+          }
+          if (changes.length > 0) {
+            growths.push({ name: p.name, changes });
+          }
+        });
+
+        let triggerMatch = null;
+        let scheduleText = '平日は自動練習が進行し、土日に4回行動できます。';
+        if (state.weekIndex === 3) {
+          triggerMatch = { oppName: '【練習試合】青葉台女子', oppPower: 52 };
+          scheduleText = '週末に【練習試合】青葉台女子戦が組まれています！（OKでオーダー編成へ）';
+        } else if (state.weekIndex === 7) {
+          triggerMatch = { oppName: '【招待試合】聖マリア学園', oppPower: 60 };
+          scheduleText = '強豪校との【招待試合】聖マリア学園戦です！（OKでオーダー編成へ）';
+        } else if (state.weekIndex === 15) {
+          triggerMatch = { oppName: '【全国大会】白百合商業', oppPower: 64 };
+          scheduleText = 'ついに【夏の全国大会】初戦・白百合商業戦です！（OKでオーダー編成へ）';
+        }
+
+        const nextWeekLabel = getCalendarLabel(state.weekIndex);
+        addLog(`${nextWeekLabel}へ進行。平日練習で${growths.length}名が成長！`, 'normal');
+        state.pendingWeekReport = {
+          prevWeekLabel,
+          nextWeekLabel,
+          prevActions,
+          scheduleText,
+          growths,
+          triggerMatch
+        };
+        playTone(660, 0.1);
+        saveState();
+        renderAll();
+      }
+
       function renderTop() {
         document.getElementById('hdr-week').textContent = getCalendarLabel(state.weekIndex);
         const pwr = getTeamPower();
@@ -1326,14 +1700,19 @@
         document.getElementById('btn-sound').textContent = `音:${state.soundOn ? 'ON' : 'OFF'}`;
 
         let dots = '';
-        for (let i = 0; i < 3; i++) {
+        for (let i = 0; i < 4; i++) {
           dots += `<span class="ap-dot ${i < state.ap ? '' : 'used'}"></span>`;
         }
         document.getElementById('ap-dots-wrap').innerHTML = dots;
+        document.getElementById('ap-rem-text').textContent = `残り${state.ap}回`;
+        const homePill = document.getElementById('home-ap-pill');
+        if (homePill) homePill.textContent = `残り ${state.ap}/4`;
+
         const disabled = state.ap <= 0 || state.subMode !== null;
         document.getElementById('act-coach').disabled = disabled;
+        document.getElementById('act-practice-match').disabled = disabled;
         document.getElementById('act-scout').disabled = disabled;
-        document.getElementById('act-school').disabled = disabled;
+        document.getElementById('act-interact').disabled = true;
       }
 
       function renderHome() {
@@ -1342,109 +1721,240 @@
           panel.classList.add('hidden');
         } else {
           panel.classList.remove('hidden');
-          if (state.subMode === 'coach') {
-            const p = state.players[Math.floor(Math.random() * state.players.length)];
-            panel.innerHTML = `
-              <h3 class="sec-title"><span class="sec-title-left"><span class="title-bar"></span><span>選手への声かけ（性格: ${p.personality}）</span></span></h3>
-              <div style="display:flex; gap:10px; align-items:center; margin-bottom:8px;">
-                ${renderAvatarSVG(p, 50)}
-                <div style="font-size:13px;"><strong>${p.name}</strong>（${p.grade}年/${p.pos}）が練習後に残っている。どんな言葉をかける？</div>
-              </div>
-              <button type="button" class="choice-btn" data-talk="hot">「気合だ！限界を超えてみろ！」（熱血に効果大）</button>
-              <button type="button" class="choice-btn" data-talk="logic">「フォームの課題をデータで確認しよう」（クール・真面目に効果大）</button>
-              <button type="button" class="choice-btn" data-talk="praise">「今のプレー最高だったぞ！頼りにしてる！」（お調子者に効果大）</button>
-            `;
-            panel.querySelectorAll('[data-talk]').forEach(b => {
-              b.addEventListener('click', () => {
-                const t = b.dataset.talk;
-                const match = (t === 'hot' && p.personality === '熱血')
-                  || (t === 'logic' && (p.personality === 'クール' || p.personality === '真面目'))
-                  || (t === 'praise' && p.personality === 'お調子者');
-                const gain = (match ? 5 : 2) + (state.groundLv - 1);
-                let note = '';
-                if (p.role === 'pitcher') {
-                  p.velocity = Math.min(99, p.velocity + gain);
-                  p.control = Math.min(99, p.control + gain);
-                  p.stamina = Math.min(99, p.stamina + gain);
-                  if (match && Math.random() < 0.6) {
-                    const unlearned = PITCH_CATALOG.filter(x => !p.pitches.includes(x.id));
-                    if (unlearned.length > 0) {
-                      const np = unlearned[Math.floor(Math.random() * unlearned.length)];
-                      p.pitches.push(np.id);
-                      note = ` さらに新球種「${np.abbr}」を習得！`;
-                    }
-                  }
-                } else {
-                  p.power = Math.min(99, p.power + gain);
-                  p.meet = Math.min(99, p.meet + gain);
-                  p.speed = Math.min(99, p.speed + Math.max(1, gain - 1));
-                  p.defense = Math.min(99, p.defense + gain);
-                }
-                if (!Array.isArray(state.weekActions)) state.weekActions = [];
-                state.weekActions.push(`${p.name}へ声かけ指導（能力+${gain}${note ? '・新球種' : ''}）`);
-                addLog(`${p.name}（${p.personality}）に声かけ！${match ? '言葉がドンピシャで響き' : ''}能力が+${gain}伸びた！${note}`, match ? 'good' : 'normal');
-                state.subMode = null;
-                playTone(match ? 820 : 560, 0.1);
-                saveState();
-                renderAll();
-              });
-            });
-          } else if (state.subMode === 'scout_pick') {
-            panel.innerHTML = `
-              <h3 class="sec-title"><span class="sec-title-left"><span class="title-bar"></span><span>県内中学スカウト：カードめくり</span></span></h3>
-              <div style="font-size:12px; color:var(--text-muted);">気になるカードを1枚タップして有望選手を発掘しよう！</div>
-              <div class="scout-cards">
-                <button type="button" class="scout-card-back" data-pick="0">★<br>中学校A</button>
-                <button type="button" class="scout-card-back" data-pick="1">★<br>中学校B</button>
-                <button type="button" class="scout-card-back" data-pick="2">★<br>中学校C</button>
-              </div>
-            `;
-            panel.querySelectorAll('[data-pick]').forEach(b => {
-              b.addEventListener('click', () => {
-                const cand = SCOUT_POOL[Math.floor(Math.random() * SCOUT_POOL.length)];
-                state.scoutCandidate = cand;
-                state.subMode = 'scout_talk';
-                playTone(660, 0.08);
-                saveState();
-                renderAll();
-              });
-            });
-          } else if (state.subMode === 'scout_talk') {
-            const c = state.scoutCandidate;
+          if (state.subMode === 'coach_pick_player') {
             panel.innerHTML = `
               <h3 class="sec-title">
-                <span class="sec-title-left"><span class="title-bar"></span><span>逸材発見！［ランク${c.rank}］${c.name}</span></span>
-                <span class="pill-tag">${c.personality}</span>
+                <span class="sec-title-left"><span class="title-bar"></span><span>指導：選手を1人選んでください</span></span>
+                <button type="button" class="mini-btn" style="color:var(--navy); border-color:#cbd8ec;" id="btn-coach-cancel">戻る</button>
               </h3>
-              <p style="font-size:12px; margin:0 0 8px;"><strong>${c.school} / ${c.pos}（${c.role === 'pitcher' ? '投手' : '野手'}）</strong><br>${c.desc}</p>
-              <div style="font-size:12px; font-weight:800; color:var(--navy);">どの言葉で桜ヶ丘女子へ誘う？</div>
-              <button type="button" class="choice-btn" data-st="hot">「君の力が必要だ！一緒に甲子園で暴れよう！」</button>
-              <button type="button" class="choice-btn" data-st="logic">「ウチはデータ育成と進学実績が充実しているよ」</button>
-              <button type="button" class="choice-btn" data-st="praise">「今のプレーに一目惚れした！絶対主役になれる！」</button>
+              <div class="coach-grid">
+                ${state.players.map(p => `
+                  <button type="button" class="coach-player-btn" data-cpid="${p.id}">
+                    ${renderAvatarSVG(p, 34)}
+                    <div style="min-width:0;">
+                      <div style="font-size:12px; font-weight:900; color:var(--navy); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${p.name}</div>
+                      <div style="font-size:10px; color:var(--text-muted);">${p.grade}年/${p.pos} (${p.role === 'pitcher' ? '投手' : '野手'})</div>
+                    </div>
+                  </button>
+                `).join('')}
+              </div>
             `;
-            panel.querySelectorAll('[data-st]').forEach(b => {
+            document.getElementById('btn-coach-cancel').addEventListener('click', () => {
+              state.subMode = null;
+              saveState();
+              renderAll();
+            });
+            panel.querySelectorAll('[data-cpid]').forEach(b => {
               b.addEventListener('click', () => {
-                const t = b.dataset.st;
-                const match = (t === 'hot' && c.personality === '熱血')
-                  || (t === 'logic' && (c.personality === 'クール' || c.personality === '真面目'))
-                  || (t === 'praise' && c.personality === 'お調子者');
-                if (match || Math.random() < 0.45) {
-                  state.scouted.push(c);
-                  if (!Array.isArray(state.weekActions)) state.weekActions = [];
-                  state.weekActions.push(`スカウトで${c.name}の内定獲得！`);
-                  addLog(`スカウト成功！${c.school}の${c.name}（ランク${c.rank}）から内定を獲得！`, 'good');
-                  playTone(880, 0.14);
-                } else {
-                  if (!Array.isArray(state.weekActions)) state.weekActions = [];
-                  state.weekActions.push(`${c.name}へのスカウトは不発`);
-                  addLog(`${c.name}へのスカウトは強豪校に競り負けてしまった…。`, 'event');
-                  playTone(300, 0.1);
-                }
-                state.subMode = null;
-                state.scoutCandidate = null;
+                coachTargetId = Number(b.dataset.cpid);
+                state.subMode = 'coach_pick_stat';
+                playTone(580, 0.06);
                 saveState();
                 renderAll();
               });
+            });
+          } else if (state.subMode === 'coach_pick_stat') {
+            const p = state.players.find(x => x.id === coachTargetId) || state.players[0];
+            const statOpts = p.role === 'pitcher'
+              ? [
+                  { key: 'velocity', label: '球速', disp: `${Math.floor(p.velocity)}`, prog: Math.round((p.velocity % 1) * 100) },
+                  { key: 'control', label: '制球', disp: `${Math.floor(p.control)}`, prog: Math.round((p.control % 1) * 100) },
+                  { key: 'stamina', label: 'スタミナ', disp: `${Math.floor(p.stamina)}`, prog: Math.round((p.stamina % 1) * 100) },
+                  { key: 'breakingVal', label: '変化球', disp: `${getBreakingCount(p)}球種`, prog: Math.round((p.breakingVal % 10) * 10) }
+                ]
+              : [
+                  { key: 'power', label: 'パワー', disp: `${Math.floor(p.power)}`, prog: Math.round((p.power % 1) * 100) },
+                  { key: 'meet', label: 'ミート', disp: `${Math.floor(p.meet)}`, prog: Math.round((p.meet % 1) * 100) },
+                  { key: 'speed', label: '走力', disp: `${Math.floor(p.speed)}`, prog: Math.round((p.speed % 1) * 100) },
+                  { key: 'defense', label: '守備', disp: `${Math.floor(p.defense)}`, prog: Math.round((p.defense % 1) * 100) }
+                ];
+            panel.innerHTML = `
+              <h3 class="sec-title">
+                <span class="sec-title-left"><span class="title-bar"></span><span>指導：伸ばす能力を選択</span></span>
+                <button type="button" class="mini-btn" style="color:var(--navy); border-color:#cbd8ec;" id="btn-coach-back">選び直す</button>
+              </h3>
+              <div style="display:flex; align-items:center; gap:9px; margin-bottom:8px;">
+                ${renderAvatarSVG(p, 44)}
+                <div>
+                  <div style="font-size:13px; font-weight:900; color:var(--navy);">${p.name}（${p.grade}年/${p.pos}）</div>
+                  <div style="font-size:11px; color:var(--text-muted);">指導すると +0.3〜+1.0 アップ！</div>
+                </div>
+              </div>
+              <div class="coach-grid">
+                ${statOpts.map(s => `
+                  <button type="button" class="choice-btn" style="margin-top:0; text-align:center;" data-stat="${s.key}">
+                    <div style="font-size:13px; font-weight:900;">${s.label}</div>
+                    <div style="font-size:11px; color:#fde68a; margin-top:2px;">現在: ${s.disp} (次 ${s.prog}%)</div>
+                  </button>
+                `).join('')}
+              </div>
+            `;
+            document.getElementById('btn-coach-back').addEventListener('click', () => {
+              state.subMode = 'coach_pick_player';
+              saveState();
+              renderAll();
+            });
+            panel.querySelectorAll('[data-stat]').forEach(b => {
+              b.addEventListener('click', () => {
+                const key = b.dataset.stat;
+                const label = statOpts.find(x => x.key === key).label;
+                const gain = Math.round((0.3 + Math.pow(Math.random(), 2.2) * 0.7) * 10) / 10;
+                const isGreat = gain >= 0.9;
+                const res = addStatFloat(p, key, gain);
+                state.ap = Math.max(0, state.ap - 1);
+                const learnedTxt = res.learned.length > 0 ? ` 新球種「${res.learned.join('・')}」を習得！` : '';
+                state.weekActions.push(`【指導】${p.name}の${label}+${gain.toFixed(1)}${isGreat ? '（大成功！）' : ''}${learnedTxt}`);
+                addLog(`${p.name}の${label}を指導！${isGreat ? '【大成功！】' : ''}+${gain.toFixed(1)}アップ！${learnedTxt}`, isGreat ? 'good' : 'normal');
+                state.coachResult = {
+                  player: p,
+                  label,
+                  gain,
+                  isGreat,
+                  learnedTxt,
+                  beforeDisp: key === 'breakingVal' ? `${Math.floor(res.before / 10)}球種 (${res.before.toFixed(1)})` : `${res.before.toFixed(1)}`,
+                  afterDisp: key === 'breakingVal' ? `${Math.floor(res.after / 10)}球種 (${res.after.toFixed(1)})` : `${res.after.toFixed(1)}`
+                };
+                state.subMode = 'coach_result';
+                playTone(isGreat ? 980 : 720, isGreat ? 0.18 : 0.1);
+                saveState();
+                renderAll();
+              });
+            });
+          } else if (state.subMode === 'coach_result' && state.coachResult) {
+            const cr = state.coachResult;
+            panel.innerHTML = `
+              <div class="result-box ${cr.isGreat ? 'success' : ''}" style="${cr.isGreat ? '' : 'background:linear-gradient(135deg, #1c3a6e 0%, #2b5499 100%); border:2px solid #93c5fd;'}">
+                <div class="result-badge" style="${cr.isGreat ? '' : 'background:#93c5fd; color:#0e1e3a;'}">${cr.isGreat ? '大成功！！' : '指導完了！'}</div>
+                <div class="result-headline">${cr.label} +${cr.gain.toFixed(1)}</div>
+                <div class="result-detail">${cr.player.name}：${cr.beforeDisp} → ${cr.afterDisp}${cr.learnedTxt}</div>
+                <button type="button" class="btn-3d-gold" style="width:100%; padding:10px; font-size:14px;" id="btn-coach-ok">OK</button>
+              </div>
+            `;
+            document.getElementById('btn-coach-ok').addEventListener('click', () => {
+              state.coachResult = null;
+              state.subMode = null;
+              saveState();
+              if (state.ap <= 0) {
+                advanceToNextWeek();
+              } else {
+                renderAll();
+              }
+            });
+          } else if (state.subMode === 'scout_pref') {
+            const cands = getPrefectureScouts(state.scoutPref);
+            panel.innerHTML = `
+              <h3 class="sec-title">
+                <span class="sec-title-left"><span class="title-bar"></span><span>全国スカウト（都道府県選択）</span></span>
+                <button type="button" class="mini-btn" style="color:var(--navy); border-color:#cbd8ec;" id="btn-scout-cancel">戻る</button>
+              </h3>
+              <div style="display:flex; gap:6px; align-items:center; margin-bottom:6px;">
+                <select id="scout-pref-select" style="flex:1; padding:6px 8px; border-radius:8px; border:1.5px solid #cbd8ec; font-size:12px; font-weight:800; color:var(--navy);">
+                  ${PREFECTURES.map(pf => `<option value="${pf}" ${pf === state.scoutPref ? 'selected' : ''}>${pf}</option>`).join('')}
+                </select>
+              </div>
+              <div style="display:flex; gap:4px; flex-wrap:wrap; margin-bottom:6px;">
+                ${QUICK_PREFS.map(pf => `<button type="button" class="mini-btn" style="color:${pf === state.scoutPref ? '#fff' : 'var(--navy)'}; background:${pf === state.scoutPref ? 'var(--sky)' : '#eef3fb'}; border-color:#cbd8ec;" data-qpref="${pf}">${pf}</button>`).join('')}
+              </div>
+              <div style="font-size:11px; color:var(--text-muted);">選手を1人選んで視察すると好感度が上がります（このターンの行動終了）</div>
+              <div class="eikan-grid">
+                ${cands.map((c, idx) => {
+                  const keyStat = c.role === 'pitcher'
+                    ? `球${getRank(c.velocity)} 変${getBreakingCount(c)}`
+                    : `パ${getRank(c.power)} ミ${getRank(c.meet)}`;
+                  return `
+                    <div class="eikan-card ${c.committed ? 'committed' : ''}" data-scidx="${idx}">
+                      <div class="eikan-top">
+                        <span class="eikan-pos">${c.pos}</span>
+                        <span class="eikan-trait">${c.committed ? '内定済' : c.trait}</span>
+                        ${rankBadgeHTML(c.rank)}
+                      </div>
+                      <div style="display:flex; align-items:center; gap:6px;">
+                        <span class="avatar-tap" data-scout-av="${idx}">${renderAvatarSVG(c, 34)}</span>
+                        <div style="min-width:0; flex:1;">
+                          <div style="font-size:11px; font-weight:900; color:var(--navy); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${c.name}</div>
+                          <div style="font-size:10px; color:var(--text-muted);">${c.school}</div>
+                          <div style="font-size:10px; font-weight:800; color:var(--crimson);">${keyStat}</div>
+                        </div>
+                      </div>
+                      <div>
+                        <div style="display:flex; justify-content:space-between; font-size:9px; font-weight:800; color:var(--text-muted);">
+                          <span>好感度</span><span>${c.affinity}%</span>
+                        </div>
+                        <div class="eikan-aff-track"><div class="eikan-aff-fill" style="width:${c.affinity}%"></div></div>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `;
+            document.getElementById('btn-scout-cancel').addEventListener('click', () => {
+              state.subMode = null;
+              saveState();
+              renderAll();
+            });
+            document.getElementById('scout-pref-select').addEventListener('change', e => {
+              state.scoutPref = e.target.value;
+              saveState();
+              renderAll();
+            });
+            panel.querySelectorAll('[data-qpref]').forEach(b => {
+              b.addEventListener('click', () => {
+                state.scoutPref = b.dataset.qpref;
+                saveState();
+                renderAll();
+              });
+            });
+            panel.querySelectorAll('[data-scout-av]').forEach(av => {
+              av.addEventListener('click', e => {
+                e.stopPropagation();
+                const idx = Number(av.dataset.scoutAv);
+                openPlayerObjectModal(cands[idx], true);
+              });
+            });
+            panel.querySelectorAll('[data-scidx]').forEach(card => {
+              card.addEventListener('click', () => {
+                const c = cands[Number(card.dataset.scidx)];
+                const affGain = 25 + Math.floor(Math.random() * 21);
+                c.affinity = Math.min(100, (c.affinity || 0) + affGain);
+                const tegotae = affGain >= 40 ? '手応え抜群！！' : affGain >= 32 ? 'まずまずの手応え！' : 'もう一押し…';
+                let justCommitted = false;
+                if (!c.committed && (c.affinity >= 80 || Math.random() < 0.45)) {
+                  c.committed = true;
+                  c.affinity = 100;
+                  justCommitted = true;
+                  if (!state.scouted.some(x => x.name === c.name && x.school === c.school)) {
+                    state.scouted.push({ name: c.name, school: c.school, pos: c.pos, role: c.role, rank: c.rank, personality: c.personality });
+                  }
+                }
+                state.ap = Math.max(0, state.ap - 1);
+                state.weekActions.push(`【スカウト】${c.pref}・${c.name}を視察（${tegotae}${justCommitted ? '・内定！' : ''}）`);
+                addLog(`${c.school}の${c.name}をスカウト！${tegotae}（好感度${c.affinity}%）${justCommitted ? ' 内定獲得！' : ''}`, justCommitted ? 'good' : 'normal');
+                state.scoutResult = { c, affGain, tegotae, justCommitted };
+                state.subMode = 'scout_result';
+                playTone(justCommitted ? 900 : 660, 0.14);
+                saveState();
+                renderAll();
+              });
+            });
+          } else if (state.subMode === 'scout_result' && state.scoutResult) {
+            const sr = state.scoutResult;
+            panel.innerHTML = `
+              <div class="result-box ${sr.justCommitted ? 'success' : ''}" style="${sr.justCommitted ? '' : 'background:linear-gradient(135deg, #1c3a6e 0%, #2b5499 100%); border:2px solid #93c5fd;'}">
+                <div class="result-badge" style="${sr.justCommitted ? '' : 'background:#ffe27a; color:#5c2d00;'}">${sr.justCommitted ? '内定獲得！！' : 'スカウト視察'}</div>
+                <div class="result-headline">${sr.tegotae}</div>
+                <div class="result-detail">${sr.c.name}（${sr.c.school}/${sr.c.pos}）<br>好感度 +${sr.affGain}% → 現在 ${sr.c.affinity}%</div>
+                <button type="button" class="btn-3d-gold" style="width:100%; padding:10px; font-size:14px;" id="btn-scout-ok">OK</button>
+              </div>
+            `;
+            document.getElementById('btn-scout-ok').addEventListener('click', () => {
+              state.scoutResult = null;
+              state.subMode = null;
+              saveState();
+              if (state.ap <= 0) {
+                advanceToNextWeek();
+              } else {
+                renderAll();
+              }
             });
           }
         }
@@ -1461,7 +1971,7 @@
         const mCost = 20000 * state.machineLv;
         list.innerHTML = `
           <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid #d5dfec;">
-            <div><div style="font-size:13px; font-weight:800;">グラウンド整備 Lv.${state.groundLv}</div><div style="font-size:11px; color:var(--text-muted);">声かけ・全体練習の伸び+1</div></div>
+            <div><div style="font-size:13px; font-weight:800;">グラウンド整備 Lv.${state.groundLv}</div><div style="font-size:11px; color:var(--text-muted);">平日全体練習の伸びアップ</div></div>
             <button type="button" class="btn-3d-gold" id="btn-up-ground" ${state.budget < gCost ? 'disabled' : ''}>強化 ¥${gCost.toLocaleString()}</button>
           </div>
           <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0;">
@@ -1488,9 +1998,15 @@
           }
         });
 
+        const negBtn = document.getElementById('act-school');
+        if (negBtn) {
+          negBtn.disabled = Boolean(state.weeklyNegotiated);
+          negBtn.textContent = state.weeklyNegotiated ? '今週交渉済み' : '交渉する';
+        }
+
         const scEl = document.getElementById('scouted-list');
         if (state.scouted.length === 0) {
-          scEl.textContent = 'まだ内定した選手はいません。今週の行動からスカウトに向かいましょう！';
+          scEl.textContent = 'まだ内定した選手はいません。今週の行動の「スカウト」から視察に向かいましょう！';
         } else {
           scEl.innerHTML = state.scouted.map(c =>
             `<div style="padding:6px 0; border-bottom:1px solid #d5dfec;"><strong>${c.name}</strong>（${c.school}/${c.pos}/ランク${c.rank}/${c.personality}）</div>`
@@ -1563,6 +2079,7 @@
           oppTotal: 0,
           denrei: null,
           lastResult: null,
+          matchGrowths: [],
           finished: false,
           logs: [`試合開始！${oppName}（総合力 ${oppPower}）との7回制・DH制の勝負！`]
         };
@@ -1886,6 +2403,28 @@
         const res = win ? `勝利！（${m.myTotal}-${m.oppTotal}）` : m.myTotal === m.oppTotal ? `引き分け（${m.myTotal}-${m.oppTotal}）` : `惜敗（${m.myTotal}-${m.oppTotal}）`;
         m.lastPlayText = `試合終了！${res}`;
         m.logs.unshift(`試合終了！${res} 部費+¥${prize.toLocaleString()}獲得！`);
+
+        // 出場選手中心に少し成長
+        const participantIds = new Set([state.starterId, ...(state.lineup || [])]);
+        const matchGrowths = [];
+        state.players.forEach(p => {
+          if (!participantIds.has(p.id)) return;
+          const changes = [];
+          const d = () => Math.round((0.2 + Math.random() * 0.3) * 10) / 10;
+          if (p.role === 'pitcher') {
+            const d1 = d(); addStatFloat(p, 'velocity', d1); changes.push(`球速+${d1.toFixed(1)}`);
+            const d2 = d(); addStatFloat(p, 'control', d2); changes.push(`制球+${d2.toFixed(1)}`);
+            const d3 = d(); const r3 = addStatFloat(p, 'breakingVal', d3); changes.push(`変化球+${d3.toFixed(1)}${r3.learned.length ? `(新:${r3.learned.join(',')})` : ''}`);
+          } else {
+            const keys = [['meet', 'ミート'], ['power', 'パワー'], ['speed', '走力'], ['defense', '守備']];
+            const pick = keys[Math.floor(Math.random() * keys.length)];
+            const d1 = d(); addStatFloat(p, pick[0], d1); changes.push(`${pick[1]}+${d1.toFixed(1)}`);
+          }
+          if (changes.length > 0) matchGrowths.push({ name: p.name, changes });
+        });
+        m.matchGrowths = matchGrowths;
+
+        state.weekActions.push(`【試合】${m.oppName}：${res}（出場選手成長）`);
         addLog(`${m.oppName}戦：${res}（部費+¥${prize.toLocaleString()}）`, win ? 'good' : 'event');
         renderTop();
       }
@@ -1897,7 +2436,7 @@
         const pitchers = state.players.filter(p => p.role === 'pitcher');
         const sel = document.getElementById('starter-select');
         sel.innerHTML = pitchers.map(p =>
-          `<option value="${p.id}" ${p.id === state.starterId ? 'selected' : ''}>${p.name}（球${getRank(p.velocity)} 制${getRank(p.control)} ス${getRank(p.stamina)} 変${getPitchRank(p.pitches)}）</option>`
+          `<option value="${p.id}" ${p.id === state.starterId ? 'selected' : ''}>${p.name}（球${getRank(p.velocity)} 制${getRank(p.control)} ス${getRank(p.stamina)} 変${getBreakingCount(p)}）</option>`
         ).join('');
         sel.onchange = e => {
           state.starterId = Number(e.target.value);
@@ -1914,7 +2453,7 @@
               ${renderAvatarSVG(p, 34)}
               <div style="flex:1; min-width:0;">
                 <div style="font-size:12px; font-weight:900; color:var(--navy);">${p.name} <span style="font-size:10px; color:var(--text-muted);">(${p.pos})</span></div>
-                <div style="font-size:10px; font-weight:700; color:var(--crimson);">ミ${getRank(p.meet)}${p.meet} パ${getRank(p.power)}${p.power} 走${getRank(p.speed)}${p.speed}</div>
+                <div style="font-size:10px; font-weight:700; color:var(--crimson);">ミ${getRank(p.meet)}${Math.floor(p.meet)} パ${getRank(p.power)}${Math.floor(p.power)} 走${getRank(p.speed)}${Math.floor(p.speed)}</div>
               </div>
               <span style="font-size:10px; color:var(--text-muted); font-weight:700;">${isSel ? '入替先を選択' : '入替'}</span>
             </div>
@@ -2016,7 +2555,7 @@
         const oppPitcher = {
           id: -1, name: `${m.oppName} エース`, grade: 3, pos: '投', role: 'pitcher', personality: 'ライバル',
           velocity: Math.min(99, m.oppPower + 6), control: m.oppPower + 2, stamina: m.oppPower + 4,
-          pitches: ['st', 'sl', 'cb', 'fk'],
+          breakingVal: 40, pitches: ['st', 'sl', 'cb', 'fk'],
           hair: 'short', hairColor: '#2c3e50', skin: '#fde2cf'
         };
         const oppBatter = {
@@ -2031,25 +2570,25 @@
           document.getElementById('sn-pitcher-face').innerHTML = renderAvatarSVG(oppPitcher, 40);
           document.getElementById('sn-pitcher-lbl').textContent = '投手（相手）';
           document.getElementById('sn-pitcher-name').textContent = '相手エース';
-          document.getElementById('sn-pitcher-stats').textContent = `球${getRank(oppPitcher.velocity)} 制${getRank(oppPitcher.control)} 変${getPitchRank(oppPitcher.pitches)}`;
+          document.getElementById('sn-pitcher-stats').textContent = `球${getRank(oppPitcher.velocity)} 制${getRank(oppPitcher.control)} 変${getBreakingCount(oppPitcher)}`;
           pCard.onclick = () => openPlayerObjectModal(oppPitcher, true);
 
           document.getElementById('sn-batter-face').innerHTML = renderAvatarSVG(curBatter, 40);
           document.getElementById('sn-batter-lbl').textContent = `打者（${(m.batterIdx % 9) + 1}番/${curBatter.pos}）`;
           document.getElementById('sn-batter-name').textContent = curBatter.name;
-          document.getElementById('sn-batter-stats').textContent = `ミ${getRank(curBatter.meet)}${curBatter.meet} パ${getRank(curBatter.power)}${curBatter.power}`;
+          document.getElementById('sn-batter-stats').textContent = `ミ${getRank(curBatter.meet)}${Math.floor(curBatter.meet)} パ${getRank(curBatter.power)}${Math.floor(curBatter.power)}`;
           bCard.onclick = () => openModal(curBatter.id);
         } else {
           document.getElementById('sn-pitcher-face').innerHTML = renderAvatarSVG(ace, 40);
           document.getElementById('sn-pitcher-lbl').textContent = '投手（桜ヶ丘）';
           document.getElementById('sn-pitcher-name').textContent = ace.name;
-          document.getElementById('sn-pitcher-stats').textContent = `球${getRank(ace.velocity)} 制${getRank(ace.control)} 変${getPitchRank(ace.pitches)}`;
+          document.getElementById('sn-pitcher-stats').textContent = `球${getRank(ace.velocity)} 制${getRank(ace.control)} 変${getBreakingCount(ace)}`;
           pCard.onclick = () => openModal(ace.id);
 
           document.getElementById('sn-batter-face').innerHTML = renderAvatarSVG(oppBatter, 40);
           document.getElementById('sn-batter-lbl').textContent = '打者（相手）';
           document.getElementById('sn-batter-name').textContent = '相手主力打者';
-          document.getElementById('sn-batter-stats').textContent = `ミ${getRank(oppBatter.meet)}${oppBatter.meet} パ${getRank(oppBatter.power)}${oppBatter.power}`;
+          document.getElementById('sn-batter-stats').textContent = `ミ${getRank(oppBatter.meet)}${Math.floor(oppBatter.meet)} パ${getRank(oppBatter.power)}${Math.floor(oppBatter.power)}`;
           bCard.onclick = () => openPlayerObjectModal(oppBatter, true);
         }
         const lpEl = document.getElementById('sn-last-play');
@@ -2094,13 +2633,28 @@
           resEl.classList.add('hidden');
           denreiEl.classList.add('hidden');
           finEl.classList.remove('hidden');
-          finEl.innerHTML = `<button type="button" class="btn-3d-primary" id="btn-match-done">結果を確定して監督室へ戻る</button>`;
+          const mgHtml = (m.matchGrowths || []).length > 0
+            ? `<div class="report-sec" style="margin-bottom:8px;">
+                 <div class="report-sec-title">試合後の出場選手成長</div>
+                 <div style="max-height:120px; overflow-y:auto;">
+                   ${m.matchGrowths.map(g => `<div class="growth-row"><span style="font-weight:800;">${g.name}</span><span class="growth-badge">${g.changes.join(' / ')}</span></div>`).join('')}
+                 </div>
+               </div>`
+            : '';
+          finEl.innerHTML = `
+            ${mgHtml}
+            <button type="button" class="btn-3d-primary" id="btn-match-done">結果を確定して監督室へ戻る</button>
+          `;
           document.getElementById('btn-match-done').addEventListener('click', () => {
             stopMatchTimer();
             state.match = null;
             saveState();
             switchTab('home');
-            renderAll();
+            if (state.ap <= 0) {
+              advanceToNextWeek();
+            } else {
+              renderAll();
+            }
           });
         } else if (m.denrei && m.denrei.introPending) {
           resEl.classList.add('hidden');
@@ -2183,7 +2737,7 @@
           const ovr = getPlayerOverall(p);
           const r = getRank(ovr);
           const summary = p.role === 'pitcher'
-            ? `球速${rankBadgeHTML(getRank(p.velocity))} 制球${rankBadgeHTML(getRank(p.control))} スタ${rankBadgeHTML(getRank(p.stamina))} 変${rankBadgeHTML(getPitchRank(p.pitches))}(${p.pitches.length})`
+            ? `球速${rankBadgeHTML(getRank(p.velocity))} 制球${rankBadgeHTML(getRank(p.control))} スタ${rankBadgeHTML(getRank(p.stamina))} 変化球:${getBreakingCount(p)}`
             : `パ${rankBadgeHTML(getRank(p.power))} ミ${rankBadgeHTML(getRank(p.meet))} 走${rankBadgeHTML(getRank(p.speed))} 守${rankBadgeHTML(getRank(p.defense))}`;
           return `
             <div class="player-row tier-${r}" data-pid="${p.id}">
@@ -2239,40 +2793,42 @@
         const barsEl = document.getElementById('modal-bars');
         const pitchesEl = document.getElementById('modal-pitches');
 
-        if (p.role === 'pitcher') {
-          const pRank = getPitchRank(p.pitches);
-          const pScore = getPitchScore(p.pitches);
-          const stats = [
-            { l: '球速', v: p.velocity, r: getRank(p.velocity), disp: `${p.velocity}` },
-            { l: '制球', v: p.control, r: getRank(p.control), disp: `${p.control}` },
-            { l: 'スタミナ', v: p.stamina, r: getRank(p.stamina), disp: `${p.stamina}` },
-            { l: '変化球', v: pScore, r: pRank, disp: `${(p.pitches || ['st']).length}種` }
-          ];
-          barsEl.innerHTML = stats.map(s => `
-            <div class="stat-bar-row">
-              <div class="stat-bar-label">${s.l}</div>
-              <div class="stat-bar-track"><div class="stat-bar-fill" style="width:${s.v}%"></div></div>
-              <div style="width:62px; text-align:right; font-weight:800;">${rankBadgeHTML(s.r)} ${s.disp}</div>
+        const renderStatBlock = (label, val, dispText, subPct, subText) => {
+          const r = arguments.length >= 6 ? arguments[5] : getRank(val);
+          return `
+            <div class="stat-block">
+              <div class="stat-bar-row" style="margin-bottom:2px;">
+                <div class="stat-bar-label">${label}</div>
+                <div class="stat-bar-track"><div class="stat-bar-fill" style="width:${Math.min(100, Math.floor(val))}%"></div></div>
+                <div style="width:58px; text-align:right; font-weight:800;">${rankBadgeHTML(r)} ${dispText}</div>
+              </div>
+              <div class="stat-sub-row">
+                <div class="stat-sub-track"><div class="stat-sub-fill" style="width:${subPct}%"></div></div>
+                <div class="stat-sub-txt">${subText}</div>
+              </div>
             </div>
-          `).join('');
+          `;
+        };
+
+        if (p.role === 'pitcher') {
+          const bVal = typeof p.breakingVal === 'number' ? p.breakingVal : (getBreakingCount(p) * 10);
+          const bCount = Math.floor(bVal / 10);
+          const bRem = Math.round((bVal % 10) * 10) / 10;
+          const bPct = Math.round((bVal % 10) * 10);
+          barsEl.innerHTML = [
+            renderStatBlock('球速', p.velocity, `${Math.floor(p.velocity)}`, Math.round((p.velocity % 1) * 100), `次+1: ${Math.round((p.velocity % 1) * 100)}%`),
+            renderStatBlock('制球', p.control, `${Math.floor(p.control)}`, Math.round((p.control % 1) * 100), `次+1: ${Math.round((p.control % 1) * 100)}%`),
+            renderStatBlock('スタミナ', p.stamina, `${Math.floor(p.stamina)}`, Math.round((p.stamina % 1) * 100), `次+1: ${Math.round((p.stamina % 1) * 100)}%`),
+            renderStatBlock('変化球', bVal, `${bCount}`, bPct, `次球種 ${bRem}/10`, getPitchRank(p))
+          ].join('');
           pitchesEl.innerHTML = renderPitchCompass(p.pitches);
         } else {
-          const stats = [
-            { l: 'パワー', v: p.power },
-            { l: 'ミート', v: p.meet },
-            { l: '走力', v: p.speed },
-            { l: '守備', v: p.defense }
-          ];
-          barsEl.innerHTML = stats.map(s => {
-            const r = getRank(s.v);
-            return `
-              <div class="stat-bar-row">
-                <div class="stat-bar-label">${s.l}</div>
-                <div class="stat-bar-track"><div class="stat-bar-fill" style="width:${s.v}%"></div></div>
-                <div style="width:54px; text-align:right; font-weight:800;">${rankBadgeHTML(r)} ${s.v}</div>
-              </div>
-            `;
-          }).join('');
+          barsEl.innerHTML = [
+            renderStatBlock('パワー', p.power, `${Math.floor(p.power)}`, Math.round((p.power % 1) * 100), `次+1: ${Math.round((p.power % 1) * 100)}%`),
+            renderStatBlock('ミート', p.meet, `${Math.floor(p.meet)}`, Math.round((p.meet % 1) * 100), `次+1: ${Math.round((p.meet % 1) * 100)}%`),
+            renderStatBlock('走力', p.speed, `${Math.floor(p.speed)}`, Math.round((p.speed % 1) * 100), `次+1: ${Math.round((p.speed % 1) * 100)}%`),
+            renderStatBlock('守備', p.defense, `${Math.floor(p.defense)}`, Math.round((p.defense % 1) * 100), `次+1: ${Math.round((p.defense % 1) * 100)}%`)
+          ].join('');
           pitchesEl.innerHTML = '';
         }
 
@@ -2280,7 +2836,7 @@
         const convertBox = document.getElementById('modal-convert');
         if (isOpponent) {
           convertTitle.textContent = 'データ種別:';
-          convertBox.innerHTML = '<span style="font-size:11px; color:var(--text-muted);">相手校選手の能力データ</span>';
+          convertBox.innerHTML = '<span style="font-size:11px; color:var(--text-muted);">スカウト・相手校選手の能力データ</span>';
         } else if (p.role === 'pitcher') {
           convertTitle.textContent = '起用区分:';
           convertBox.innerHTML = '<span class="pill-tag">投手専任（DH制）</span>';
@@ -2342,7 +2898,7 @@
               <div class="week-banner-main">${rep.nextWeekLabel} スタート！</div>
             </div>
             <div class="report-sec">
-              <div class="report-sec-title">前週の動き</div>
+              <div class="report-sec-title">前週の動き（土日行動・試合）</div>
               <div style="font-size:12px; color:var(--text); line-height:1.5;">${actionsHtml}</div>
             </div>
             <div class="report-sec">
@@ -2350,7 +2906,7 @@
               <div style="font-size:12px; font-weight:700; color:var(--crimson);">${rep.scheduleText}</div>
             </div>
             <div class="report-sec">
-              <div class="report-sec-title">選手の能力変化（週次練習）</div>
+              <div class="report-sec-title">平日の自動練習（能力変化）</div>
               <div style="max-height:140px; overflow-y:auto;">${growthHtml}</div>
             </div>
             <button type="button" class="btn-3d-primary" id="btn-week-ok">OK</button>
@@ -2384,120 +2940,44 @@
       });
 
       document.getElementById('act-coach').addEventListener('click', () => {
-        if (state.ap <= 0) return;
-        state.ap -= 1;
-        state.subMode = 'coach';
+        if (state.ap <= 0 || state.subMode) return;
+        state.subMode = 'coach_pick_player';
         saveState();
         renderAll();
       });
 
+      document.getElementById('act-practice-match').addEventListener('click', () => {
+        if (state.ap <= 0 || state.subMode) return;
+        state.ap = Math.max(0, state.ap - 1);
+        const opp = PRACTICE_OPPONENTS[Math.floor(Math.random() * PRACTICE_OPPONENTS.length)];
+        const oppPower = Math.max(30, Math.min(95, getTeamPower() + Math.floor(Math.random() * 7) - 3));
+        startMatch(`【練習試合】${opp}`, oppPower);
+      });
+
       document.getElementById('act-scout').addEventListener('click', () => {
-        if (state.ap <= 0) return;
-        state.ap -= 1;
-        state.subMode = 'scout_pick';
+        if (state.ap <= 0 || state.subMode) return;
+        state.subMode = 'scout_pref';
         saveState();
         renderAll();
       });
 
       document.getElementById('act-school').addEventListener('click', () => {
-        if (state.ap <= 0) return;
-        state.ap -= 1;
+        if (state.weeklyNegotiated) return;
+        state.weeklyNegotiated = true;
         const gain = 7000 + Math.floor(Math.random() * 5000);
         state.budget += gain;
-        if (!Array.isArray(state.weekActions)) state.weekActions = [];
-        state.weekActions.push(`学校・OB会交渉（部費+¥${gain.toLocaleString()}）`);
         addLog(`学校・OB会との交渉に成功！部費 +¥${gain.toLocaleString()} を確保した。`, 'good');
         playTone(700, 0.1);
         saveState();
         renderAll();
       });
 
-      document.getElementById('btn-next-week').addEventListener('click', () => {
-        const prevWeekLabel = getCalendarLabel(state.weekIndex);
-        const prevActions = Array.isArray(state.weekActions) ? [...state.weekActions] : [];
-        state.weekActions = [];
-        state.weekIndex += 1;
-        state.ap = 3;
-        state.subMode = null;
-
-        const growths = [];
-        const g = 1 + (state.groundLv - 1);
-        state.players.forEach(p => {
-          const changes = [];
-          if (p.role === 'pitcher') {
-            if (Math.random() < 0.65 && p.velocity < 99) {
-              p.velocity = Math.min(99, p.velocity + g);
-              changes.push(`球速+${g}`);
-            }
-            if (Math.random() < 0.6 && p.control < 99) {
-              p.control = Math.min(99, p.control + g);
-              changes.push(`制球+${g}`);
-            }
-            if (Math.random() < 0.5 && p.stamina < 99) {
-              p.stamina = Math.min(99, p.stamina + g);
-              changes.push(`スタミナ+${g}`);
-            }
-            if (Math.random() < 0.18) {
-              const unlearned = PITCH_CATALOG.filter(x => !p.pitches.includes(x.id));
-              if (unlearned.length > 0) {
-                const np = unlearned[Math.floor(Math.random() * unlearned.length)];
-                p.pitches.push(np.id);
-                changes.push(`新球種:${np.abbr}`);
-              }
-            }
-          } else {
-            if (Math.random() < 0.65 && p.meet < 99) {
-              p.meet = Math.min(99, p.meet + g);
-              changes.push(`ミート+${g}`);
-            }
-            if (Math.random() < 0.55 && p.power < 99) {
-              p.power = Math.min(99, p.power + g);
-              changes.push(`パワー+${g}`);
-            }
-            if (Math.random() < 0.45 && p.speed < 99) {
-              p.speed = Math.min(99, p.speed + g);
-              changes.push(`走力+${g}`);
-            }
-            if (Math.random() < 0.55 && p.defense < 99) {
-              p.defense = Math.min(99, p.defense + g);
-              changes.push(`守備+${g}`);
-            }
-          }
-          if (changes.length > 0) {
-            growths.push({ name: p.name, changes });
-          }
-        });
-
-        let triggerMatch = null;
-        let scheduleText = '通常練習＆監督行動（3回）を実施できます。';
-        if (state.weekIndex === 3) {
-          triggerMatch = { oppName: '【練習試合】青葉台女子', oppPower: 52 };
-          scheduleText = '週末に【練習試合】青葉台女子戦が組まれています！（OKでオーダー編成へ）';
-        } else if (state.weekIndex === 7) {
-          triggerMatch = { oppName: '【招待試合】聖マリア学園', oppPower: 60 };
-          scheduleText = '強豪校との【招待試合】聖マリア学園戦です！（OKでオーダー編成へ）';
-        } else if (state.weekIndex === 15) {
-          triggerMatch = { oppName: '【全国大会】白百合商業', oppPower: 64 };
-          scheduleText = 'ついに【夏の全国大会】初戦・白百合商業戦です！（OKでオーダー編成へ）';
-        }
-
-        const nextWeekLabel = getCalendarLabel(state.weekIndex);
-        addLog(`${nextWeekLabel}へ進行。全体練習で${growths.length}名の選手が成長！`, 'normal');
-        state.pendingWeekReport = {
-          prevWeekLabel,
-          nextWeekLabel,
-          prevActions,
-          scheduleText,
-          growths,
-          triggerMatch
-        };
-        playTone(660, 0.1);
-        saveState();
-        renderAll();
+      document.getElementById('btn-start-match-now').addEventListener('click', () => {
+        const opp = PRACTICE_OPPONENTS[Math.floor(Math.random() * PRACTICE_OPPONENTS.length)];
+        const oppPower = Math.max(30, Math.min(95, getTeamPower() + Math.floor(Math.random() * 7) - 3));
+        startMatch(`【練習試合】${opp}`, oppPower);
       });
 
-      document.getElementById('btn-quick-match').addEventListener('click', () => startMatch('【練習試合】青葉台女子', 52));
-      document.getElementById('btn-start-match-now').addEventListener('click', () => startMatch('【練習試合】青葉台女子', 52));
       document.getElementById('btn-playball').addEventListener('click', () => {
         playTone(780, 0.12);
         launchMatchFromLineup();
