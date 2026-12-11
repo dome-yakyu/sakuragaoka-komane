@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>女子高マネ - 監督になって甲子園へ</title>
   <style>
     :root {
@@ -1028,6 +1028,179 @@
       text-align: left;
     }
     .coach-player-btn:active { background: #e8f0fe; }
+  
+    .pref-notice {
+      background: #fff4df;
+      border: 1.5px solid #f5c26b;
+      color: #7c4a00;
+      border-radius: 8px;
+      padding: 6px 9px;
+      font-size: 11px;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+    .pref-region-box {
+      margin-bottom: 8px;
+    }
+    .pref-region-title {
+      font-size: 10px;
+      font-weight: 900;
+      color: var(--navy);
+      background: #e8f0fc;
+      padding: 2px 7px;
+      border-radius: 5px;
+      display: inline-block;
+      margin-bottom: 4px;
+    }
+    .pref-btn-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .pref-btn {
+      background: linear-gradient(180deg, #ffffff 0%, #eef3fb 100%);
+      color: var(--navy);
+      border: 1px solid #bfd0ea;
+      border-bottom: 2px solid #94add4;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .pref-btn:active { transform: translateY(1px); }
+    .pref-btn.current {
+      background: linear-gradient(180deg, #4b96ff 0%, var(--sky) 100%);
+      color: #ffffff;
+      border-color: var(--sky-edge);
+    }
+  
+
+    .pref-btn:disabled {
+      opacity: 0.38;
+      cursor: not-allowed;
+      filter: grayscale(0.4);
+    }
+    .pref-cost {
+      display: inline-block;
+      margin-left: 3px;
+      font-size: 9px;
+      font-weight: 900;
+      padding: 0 4px;
+      border-radius: 4px;
+    }
+    .pref-cost.cost-1 { background: #dcfce7; color: #166534; }
+    .pref-cost.cost-2 { background: #fee2e2; color: #991b1b; }
+    .pref-btn.current .pref-cost.cost-1 { background: rgba(255,255,255,0.25); color: #ffffff; }
+    .pref-btn.current .pref-cost.cost-2 { background: rgba(255,255,255,0.25); color: #ffffff; }
+    .home-loc-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      background: #f1f5fc;
+      border: 1px solid #cbd8ec;
+      border-radius: 9px;
+      padding: 6px 10px;
+      margin-bottom: 10px;
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--navy);
+    }
+
+    /* Match Fullscreen Mode & Safe Area */
+    .phone-frame.match-mode {
+      height: 100vh;
+      height: 100dvh;
+      min-height: 100vh;
+      min-height: 100dvh;
+      max-height: 100dvh;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      overflow: hidden;
+    }
+    .phone-frame.match-mode .top-bar,
+    .phone-frame.match-mode .ap-bar,
+    .phone-frame.match-mode .bottom-nav {
+      display: none !important;
+    }
+    .phone-frame.match-mode .content-area {
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .phone-frame.match-mode #tab-match {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .phone-frame.match-mode #match-lineup-card {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+      margin-bottom: 0;
+      padding: 10px 12px;
+      overflow: hidden;
+    }
+    .phone-frame.match-mode #match-lineup-card .lineup-list {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      margin-bottom: 8px;
+    }
+    .phone-frame.match-mode #match-active {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+      margin-bottom: 0;
+      padding: 10px 12px;
+      overflow-y: auto;
+    }
+    .phone-frame.match-mode #match-active .sec-title {
+      margin-bottom: 6px;
+      flex-shrink: 0;
+    }
+    .phone-frame.match-mode #match-active .scoreboard {
+      margin-bottom: 6px;
+      flex-shrink: 0;
+    }
+    .phone-frame.match-mode #match-active .scoreboard th,
+    .phone-frame.match-mode #match-active .scoreboard td {
+      padding: 4px 2px;
+    }
+    .phone-frame.match-mode #match-active .sponavi-live {
+      padding: 8px;
+      gap: 6px;
+      margin-bottom: 6px;
+      flex-shrink: 0;
+    }
+    .phone-frame.match-mode #match-active .field-bso-row {
+      padding: 6px 10px;
+    }
+    .phone-frame.match-mode #match-active .speed-bar {
+      margin-bottom: 6px;
+      flex-shrink: 0;
+    }
+    .phone-frame.match-mode #match-active #shobudokoro-panel,
+    .phone-frame.match-mode #match-active #denrei-panel,
+    .phone-frame.match-mode #match-active #match-result-panel,
+    .phone-frame.match-mode #match-active #match-finish-box {
+      flex-shrink: 0;
+      margin-bottom: 6px;
+    }
+    .phone-frame.match-mode #match-active #match-logs {
+      flex: 1;
+      min-height: 64px;
+      max-height: none;
+      overflow-y: auto;
+    }
   </style>
 </head>
 <body>
@@ -1076,6 +1249,10 @@
             <span class="sec-title-left"><span class="title-bar"></span><span>今週の行動（土日 4回）</span></span>
             <span class="pill-tag" id="home-ap-pill">残り 4/4</span>
           </h2>
+          <div class="home-loc-bar">
+            <span>所在地：<strong id="home-loc-name">未設定</strong></span>
+            <span class="pill-tag" id="home-loc-region" style="font-size:10px; padding:2px 7px;">地方未設定</span>
+          </div>
           <div class="weekend-grid">
             <button type="button" class="wk-btn" id="act-coach">
               <div class="wk-icon" style="background: linear-gradient(180deg, #ff6b88 0%, #d92b4b 100%);">
@@ -1257,6 +1434,9 @@
     </nav>
   </div>
 
+  <!-- Fullscreen Home Prefecture Select Overlay -->
+  <div id="home-pref-overlay" class="week-overlay hidden" style="z-index:95;" role="dialog" aria-modal="true"></div>
+
   <!-- Fullscreen Week Transition Overlay -->
   <div id="week-transition-overlay" class="week-overlay hidden" role="dialog" aria-modal="true"></div>
 
@@ -1304,7 +1484,24 @@
         '熊本', '大分', '宮崎', '鹿児島', '沖縄'
       ];
 
-      const QUICK_PREFS = ['千葉', '東京', '神奈川', '大阪', '愛知', '福岡'];
+      const PREFECTURE_REGIONS = [
+        { name: '北海道・東北', prefs: ['北海道', '青森', '岩手', '宮城', '秋田', '山形', '福島'] },
+        { name: '関東', prefs: ['茨城', '栃木', '群馬', '埼玉', '千葉', '東京', '神奈川'] },
+        { name: '中部', prefs: ['新潟', '富山', '石川', '福井', '山梨', '長野', '岐阜', '静岡', '愛知'] },
+        { name: '近畿', prefs: ['三重', '滋賀', '京都', '大阪', '兵庫', '奈良', '和歌山'] },
+        { name: '中国・四国', prefs: ['鳥取', '島根', '岡山', '広島', '山口', '徳島', '香川', '愛媛', '高知'] },
+        { name: '九州・沖縄', prefs: ['福岡', '佐賀', '長崎', '熊本', '大分', '宮崎', '鹿児島', '沖縄'] }
+      ];
+
+      function getPrefRegion(pref) {
+        const found = PREFECTURE_REGIONS.find(r => r.prefs.includes(pref));
+        return found ? found.name : '関東';
+      }
+
+      function getScoutCost(pref) {
+        if (!state || !state.homePref) return 1;
+        return getPrefRegion(pref) === getPrefRegion(state.homePref) ? 1 : 2;
+      }
 
       const PRACTICE_OPPONENTS = [
         '青葉台女子', '桜南学園', '白百合商業', '海浜高校', '北斗学院', '橘商業', '緑ヶ丘実業'
@@ -1346,6 +1543,7 @@
           soundOn: true,
           subMode: null,
           coachResult: null,
+          homePref: null,
           scoutPref: '千葉',
           prefectureScouts: {},
           scoutResult: null,
@@ -1385,6 +1583,7 @@
 
       function migrateState(parsed) {
         if (typeof parsed.ap !== 'number' || parsed.ap > 4) parsed.ap = 4;
+        if (!parsed.homePref || !PREFECTURES.includes(parsed.homePref)) parsed.homePref = null;
         if (!parsed.scoutPref) parsed.scoutPref = '千葉';
         if (!parsed.prefectureScouts || typeof parsed.prefectureScouts !== 'object') parsed.prefectureScouts = {};
         if (typeof parsed.weeklyNegotiated !== 'boolean') parsed.weeklyNegotiated = false;
@@ -2256,6 +2455,10 @@
       }
 
       function renderHome() {
+        const locNameEl = document.getElementById('home-loc-name');
+        const locRegEl = document.getElementById('home-loc-region');
+        if (locNameEl) locNameEl.textContent = state.homePref ? `${state.homePref}` : '未設定';
+        if (locRegEl) locRegEl.textContent = state.homePref ? getPrefRegion(state.homePref) : '未設定';
         const panel = document.getElementById('interactive-panel');
         if (!state.subMode) {
           panel.classList.add('hidden');
@@ -2381,21 +2584,54 @@
               }
             });
           } else if (state.subMode === 'scout_pref') {
+            const homeReg = state.homePref ? getPrefRegion(state.homePref) : '未設定';
+            panel.innerHTML = `
+              <h3 class="sec-title">
+                <span class="sec-title-left"><span class="title-bar"></span><span>全国スカウト：都道府県を選択</span></span>
+                <button type="button" class="mini-btn" style="color:var(--navy); border-color:#cbd8ec;" id="btn-scout-cancel">戻る</button>
+              </h3>
+              <div class="pref-notice">※同じ地方（${homeReg}）は<strong>1回</strong>、他地方は<strong>2回</strong>消費します（この画面ではまだ消費しません）</div>
+              <div style="max-height:310px; overflow-y:auto; padding-right:2px;">
+                ${PREFECTURE_REGIONS.map(reg => `
+                  <div class="pref-region-box">
+                    <div class="pref-region-title">${reg.name}${reg.name === homeReg ? '（地元：1回）' : '（遠征：2回）'}</div>
+                    <div class="pref-btn-grid">
+                      ${reg.prefs.map(pf => {
+                        const cost = getScoutCost(pf);
+                        const lack = state.ap < cost;
+                        return `<button type="button" class="pref-btn ${pf === state.scoutPref ? 'current' : ''}" data-pick-pref="${pf}" ${lack ? 'disabled' : ''}>${pf}<span class="pref-cost cost-${cost}">${cost}回</span></button>`;
+                      }).join('')}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            `;
+            document.getElementById('btn-scout-cancel').addEventListener('click', () => {
+              state.subMode = null;
+              saveState();
+              renderAll();
+            });
+            panel.querySelectorAll('[data-pick-pref]').forEach(b => {
+              b.addEventListener('click', () => {
+                const pf = b.dataset.pickPref;
+                const cost = getScoutCost(pf);
+                if (state.ap < cost) return;
+                state.scoutPref = pf;
+                state.ap = Math.max(0, state.ap - cost);
+                state.subMode = 'scout_list';
+                playTone(620, 0.08);
+                saveState();
+                renderAll();
+              });
+            });
+          } else if (state.subMode === 'scout_list') {
             const cands = getPrefectureScouts(state.scoutPref);
             panel.innerHTML = `
               <h3 class="sec-title">
-                <span class="sec-title-left"><span class="title-bar"></span><span>全国スカウト（都道府県選択）</span></span>
-                <button type="button" class="mini-btn" style="color:var(--navy); border-color:#cbd8ec;" id="btn-scout-cancel">戻る</button>
+                <span class="sec-title-left"><span class="title-bar"></span><span>${state.scoutPref}の有望選手（6名）</span></span>
+                <span class="pill-tag">1名選択</span>
               </h3>
-              <div style="display:flex; gap:6px; align-items:center; margin-bottom:6px;">
-                <select id="scout-pref-select" style="flex:1; padding:6px 8px; border-radius:8px; border:1.5px solid #cbd8ec; font-size:12px; font-weight:800; color:var(--navy);">
-                  ${PREFECTURES.map(pf => `<option value="${pf}" ${pf === state.scoutPref ? 'selected' : ''}>${pf}</option>`).join('')}
-                </select>
-              </div>
-              <div style="display:flex; gap:4px; flex-wrap:wrap; margin-bottom:6px;">
-                ${QUICK_PREFS.map(pf => `<button type="button" class="mini-btn" style="color:${pf === state.scoutPref ? '#fff' : 'var(--navy)'}; background:${pf === state.scoutPref ? 'var(--sky)' : '#eef3fb'}; border-color:#cbd8ec;" data-qpref="${pf}">${pf}</button>`).join('')}
-              </div>
-              <div style="font-size:11px; color:var(--text-muted);">選手を1人選んで視察すると好感度が上がります（このターンの行動終了）</div>
+              <div style="font-size:11px; color:var(--text-muted); margin-bottom:2px;">視察する選手を1人タップしてください（顔タップで詳細確認）</div>
               <div class="eikan-grid">
                 ${cands.map((c, idx) => {
                   const keyStat = c.role === 'pitcher'
@@ -2409,7 +2645,7 @@
                         ${rankBadgeHTML(c.rank)}
                       </div>
                       <div style="display:flex; align-items:center; gap:6px;">
-                        <span class="avatar-tap" data-scout-av="${idx}">${renderAvatarSVG(c, 34)}</span>
+                        <span class="avatar-tap" data-scout-av="${idx}">${renderAvatarSVG(c, 36)}</span>
                         <div style="min-width:0; flex:1;">
                           <div style="font-size:11px; font-weight:900; color:var(--navy); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${c.name}</div>
                           <div style="font-size:10px; color:var(--text-muted);">${c.school}</div>
@@ -2426,24 +2662,8 @@
                   `;
                 }).join('')}
               </div>
+              <button type="button" class="mini-btn" id="btn-scout-skip" style="width:100%; margin-top:10px; padding:8px; color:var(--navy); background:#eef3fb; border-color:#cbd8ec;">誰も選ばない</button>
             `;
-            document.getElementById('btn-scout-cancel').addEventListener('click', () => {
-              state.subMode = null;
-              saveState();
-              renderAll();
-            });
-            document.getElementById('scout-pref-select').addEventListener('change', e => {
-              state.scoutPref = e.target.value;
-              saveState();
-              renderAll();
-            });
-            panel.querySelectorAll('[data-qpref]').forEach(b => {
-              b.addEventListener('click', () => {
-                state.scoutPref = b.dataset.qpref;
-                saveState();
-                renderAll();
-              });
-            });
             panel.querySelectorAll('[data-scout-av]').forEach(av => {
               av.addEventListener('click', e => {
                 e.stopPropagation();
@@ -2466,7 +2686,6 @@
                     state.scouted.push({ name: c.name, school: c.school, pos: c.pos, role: c.role, rank: c.rank, personality: c.personality });
                   }
                 }
-                state.ap = Math.max(0, state.ap - 1);
                 state.weekActions.push(`【スカウト】${c.pref}・${c.name}を視察（${tegotae}${justCommitted ? '・内定！' : ''}）`);
                 addLog(`${c.school}の${c.name}をスカウト！${tegotae}（好感度${c.affinity}%）${justCommitted ? ' 内定獲得！' : ''}`, justCommitted ? 'good' : 'normal');
                 state.scoutResult = { c, affGain, tegotae, justCommitted };
@@ -2476,13 +2695,27 @@
                 renderAll();
               });
             });
+            document.getElementById('btn-scout-skip').addEventListener('click', () => {
+              state.weekActions.push(`【スカウト】${state.scoutPref}を視察（見送り）`);
+              addLog(`${state.scoutPref}のスカウトを見送った。`, 'normal');
+              state.subMode = null;
+              saveState();
+              if (state.ap <= 0) {
+                advanceToNextWeek();
+              } else {
+                renderAll();
+              }
+            });
           } else if (state.subMode === 'scout_result' && state.scoutResult) {
             const sr = state.scoutResult;
             panel.innerHTML = `
               <div class="result-box ${sr.justCommitted ? 'success' : ''}" style="${sr.justCommitted ? '' : 'background:linear-gradient(135deg, #1c3a6e 0%, #2b5499 100%); border:2px solid #93c5fd;'}">
                 <div class="result-badge" style="${sr.justCommitted ? '' : 'background:#ffe27a; color:#5c2d00;'}">${sr.justCommitted ? '内定獲得！！' : 'スカウト視察'}</div>
+                <div style="display:flex; justify-content:center; margin:6px 0 8px;">
+                  ${renderAvatarSVG(sr.c, 78)}
+                </div>
                 <div class="result-headline">${sr.tegotae}</div>
-                <div class="result-detail">${sr.c.name}（${sr.c.school}/${sr.c.pos}）<br>好感度 +${sr.affGain}% → 現在 ${sr.c.affinity}%</div>
+                <div class="result-detail">${sr.c.name}（${sr.c.school} / ${sr.c.pos}）<br>好感度 +${sr.affGain}% → 現在 ${sr.c.affinity}%</div>
                 <button type="button" class="btn-3d-gold" style="width:100%; padding:10px; font-size:14px;" id="btn-scout-ok">OK</button>
               </div>
             `;
@@ -3095,7 +3328,17 @@
         });
       }
 
+      function isMatchModeActive() {
+        return Boolean(state.preMatch || state.match);
+      }
+
+      function updateMatchFullscreenMode() {
+        const frame = document.querySelector('.phone-frame');
+        if (frame) frame.classList.toggle('match-mode', isMatchModeActive());
+      }
+
       function renderMatch() {
+        updateMatchFullscreenMode();
         const idle = document.getElementById('match-idle');
         const lineupCard = document.getElementById('match-lineup-card');
         const active = document.getElementById('match-active');
@@ -3255,6 +3498,7 @@
             stopMatchTimer();
             state.match = null;
             saveState();
+            updateMatchFullscreenMode();
             switchTab('home');
             if (state.ap <= 0) {
               advanceToNextWeek();
@@ -3466,6 +3710,8 @@
       }
 
       function switchTab(name) {
+        if (isMatchModeActive() && name !== 'match') name = 'match';
+        updateMatchFullscreenMode();
         document.querySelectorAll('.bnav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
         ['home', 'match', 'club', 'roster'].forEach(t => {
           document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== name);
@@ -3532,6 +3778,51 @@
         });
       }
 
+      function renderHomePrefOverlay() {
+        const ov = document.getElementById('home-pref-overlay');
+        if (!ov) return;
+        if (state.homePref && PREFECTURES.includes(state.homePref)) {
+          ov.classList.add('hidden');
+          return;
+        }
+        ov.classList.remove('hidden');
+        ov.innerHTML = `
+          <div class="week-report-card">
+            <div class="week-banner">
+              <div class="week-banner-sub">桜ヶ丘女子高校 野球部</div>
+              <div class="week-banner-main">学校の所在地を選択</div>
+            </div>
+            <div style="font-size:12px; color:var(--text-muted); margin-bottom:8px; line-height:1.5;">
+              桜ヶ丘女子高校がある都道府県を選んでください。<br>
+              同じ地方へのスカウトは<strong>行動1回</strong>、他の地方は<strong>行動2回</strong>消費します。
+            </div>
+            <div style="max-height:54vh; overflow-y:auto; padding-right:2px;">
+              ${PREFECTURE_REGIONS.map(reg => `
+                <div class="pref-region-box">
+                  <div class="pref-region-title">${reg.name}</div>
+                  <div class="pref-btn-grid">
+                    ${reg.prefs.map(pf => `<button type="button" class="pref-btn" data-home-pref="${pf}">${pf}</button>`).join('')}
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+        ov.querySelectorAll('[data-home-pref]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const pf = btn.dataset.homePref;
+            state.homePref = pf;
+            if (state.weekIndex === 0 && !state.scoutResult) {
+              state.scoutPref = pf;
+            }
+            addLog(`桜ヶ丘女子高校の所在地を「${pf}（${getPrefRegion(pf)}）」に設定！`, 'event');
+            playTone(760, 0.1);
+            saveState();
+            renderAll();
+          });
+        });
+      }
+
       function renderAll() {
         renderTop();
         renderHome();
@@ -3539,6 +3830,7 @@
         renderMatch();
         renderRoster();
         renderWeekTransition();
+        renderHomePrefOverlay();
       }
 
       document.querySelectorAll('.bnav-btn').forEach(b => {
@@ -3629,6 +3921,9 @@
       }, true);
 
       renderAll();
+      if (isMatchModeActive()) {
+        switchTab('match');
+      }
     })();
   </script>
 </body>
