@@ -2388,19 +2388,6 @@
         { id: 11, name: '小泉 遥', grade: 2, pos: '一', role: 'fielder', personality: 'お調子者', power: 73.0, meet: 57.0, speed: 48.0, defense: 38.0, hair: 'twin', hairColor: '#3d2c28', skin: '#fce0cc' }
       ];
 
-      let state = loadState();
-      let audioCtx = null;
-      let coachTargetId = null;
-      let tapPending = false;
-      function runAfterTap(fn) {
-        if (tapPending) return;
-        tapPending = true;
-        setTimeout(() => {
-          tapPending = false;
-          fn();
-        }, 200);
-      }
-
       const FIELDER_POSITIONS = ['捕', '一', '二', '三', '遊', '左', '中', '右'];
       const SUBPOS_PENALTY = { 1: 20, 2: 15, 3: 10, 4: 5, 5: 0 };
       const ADJACENT_POS = {
@@ -2567,6 +2554,19 @@
         `;
       }
 
+      let state = loadState();
+      let audioCtx = null;
+      let coachTargetId = null;
+      let tapPending = false;
+      function runAfterTap(fn) {
+        if (tapPending) return;
+        tapPending = true;
+        setTimeout(() => {
+          tapPending = false;
+          fn();
+        }, 200);
+      }
+
       function createDefaultState() {
         return {
           weekIndex: 0,
@@ -2587,7 +2587,6 @@
           pendingWeekReport: null,
           players: INITIAL_PLAYERS.map(p => {
             const copy = JSON.parse(JSON.stringify(p));
-            copy.face = FaceSystem.generateRandomFace();
             ensurePlayerSubAndHands(copy);
             return copy;
           }),
@@ -2640,12 +2639,10 @@
             if (typeof p.speed !== 'number') p.speed = 55;
             if (typeof p.defense !== 'number') p.defense = 55;
           }
-          if (!p.face) { p.face = FaceSystem.generateRandomFace(); parsed._migratedOnce = true; }
           if (ensurePlayerSubAndHands(p)) parsed._migratedOnce = true;
         });
         Object.values(parsed.prefectureScouts).forEach(arr => {
           if (Array.isArray(arr)) arr.forEach(c => {
-            if (!c.face) { c.face = FaceSystem.generateRandomFace(); parsed._migratedOnce = true; }
             if (ensurePlayerSubAndHands(c)) parsed._migratedOnce = true;
           });
         });
