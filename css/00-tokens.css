@@ -1,0 +1,177 @@
+/* ==========================================================================
+   00-tokens.css — Ver1.6.9 Visual Refresh Design Tokens
+   Theme: Sakura Pink + Crimson + Gold + Sky Blue (Glossy 3D Mobile Game UI)
+   Foundation: Apple HIG Primary + M3 / Fluent 2 / Carbon
+   - STRICT SINGLE SPACING SCALE: 8px base / 4px sub-unit (NO MIXING)
+   - Accessibility: WCAG 2.2 AA+ / 44px+ Touch Targets / >=12px Typography
+   ========================================================================== */
+
+:root {
+  /* --- 1. Single Spacing Scale (0 / 4 / 8 / 12 / 16 / 24 / 32 / 40 / 48 / 64 / 80 / 96px) --- */
+  --space-0: 0;
+  --space-hairline: 0.125rem; /* 2px: focus outline offset ONLY */
+  --space-1: 0.25rem;         /* 4px */
+  --space-2: 0.5rem;          /* 8px */
+  --space-3: 0.75rem;         /* 12px */
+  --space-4: 1rem;            /* 16px */
+  --space-6: 1.5rem;          /* 24px */
+  --space-8: 2rem;            /* 32px */
+  --space-10: 2.5rem;         /* 40px */
+  --space-12: 3rem;           /* 48px */
+  --space-16: 4rem;           /* 64px */
+  --space-20: 5rem;           /* 80px */
+  --space-24: 6rem;           /* 96px */
+
+  /* --- 2. Touch Target & Control Dimensions (Apple HIG 44px / M3 48px) --- */
+  --target-min: 2.75rem;        /* 44px */
+  --target-comfortable: 3rem;   /* 48px */
+
+  /* --- 3. Shape / Border Radius Scale (Aligned to 4px/8px rhythm) --- */
+  --radius-0: 0;
+  --radius-xs: 0.25rem;         /* 4px */
+  --radius-sm: 0.5rem;          /* 8px */
+  --radius-md: 0.75rem;         /* 12px */
+  --radius-lg: 1rem;            /* 16px */
+  --radius-xl: 1.5rem;          /* 24px */
+  --radius-full: 9999px;
+
+  /* --- 4. Typography Scale (4px line-height rhythm, min 12px, no Light/Thin) --- */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
+               "Noto Sans JP", "Hiragino Sans", "Hiragino Kaku Gothic ProN",
+               "Segoe UI", Roboto, sans-serif;
+  --font-display: "Oswald", -apple-system, BlinkMacSystemFont, "SF Pro Display",
+                  "Noto Sans JP", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "IBM Plex Mono", Consolas, monospace;
+
+  --text-display: 2.5rem;       /* 40px */
+  --lh-display: 3rem;           /* 48px */
+  --text-title1: 2rem;          /* 32px */
+  --lh-title1: 2.5rem;          /* 40px */
+  --text-title2: 1.5rem;        /* 24px */
+  --lh-title2: 2rem;            /* 32px */
+  --text-title3: 1.25rem;       /* 20px */
+  --lh-title3: 1.75rem;         /* 28px */
+  --text-body: 1rem;            /* 16px */
+  --lh-body: 1.5rem;            /* 24px */
+  --text-subhead: 0.875rem;     /* 14px */
+  --lh-subhead: 1.25rem;        /* 20px */
+  --text-footnote: 0.8125rem;   /* 13px */
+  --lh-footnote: 1.25rem;       /* 20px */
+  --text-caption: 0.75rem;      /* 12px (strict practical minimum) */
+  --lh-caption: 1rem;           /* 16px */
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+  --weight-heavy: 900;
+
+  /* --- 5. Grid, Responsive Layout & Safe Areas --- */
+  --grid-margin: var(--space-4); /* 16px Compact */
+  --grid-gutter: var(--space-4); /* 16px Compact */
+  --app-max-width: 460px;        /* Compact mobile default */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+
+  /* --- 6. Core Palette: Sakura Pink + Crimson + Gold + Sky Blue (WCAG AA+ verified) --- */
+  --bg-outer: #0d1d3a;
+  --navy: #142850;
+  --navy-mid: #234685;
+  --navy-deep: #0f1f40;
+
+  /* Sakura Pink & Crimson (Primary & Coach) */
+  --sakura-top: #ff7ba9;
+  --sakura-pink: #d91c5c;        /* 5.04:1 with white text */
+  --sakura-deep: #b3124a;
+  --sakura-edge: #800933;
+  --sakura-light: #fff0f6;
+
+  --crimson-top: #ff4770;
+  --crimson: #cf1842;            /* 5.51:1 with white text */
+  --crimson-edge: #8a0c2a;
+
+  /* Gold & Sunset (Power Plate, Highlights, Interact, Settings) */
+  --gold-light: #fff0ad;
+  --gold: #f5a623;
+  --gold-mid: #cf7900;
+  --gold-edge: #8a4b00;
+  --gold-text: #7c4200;          /* 6.42:1 on white */
+
+  --sunset-top: #ffba49;
+  --sunset-mid: #b55400;         /* 4.77:1 with white text (AA+) */
+  --sunset-deep: #944200;
+  --sunset-edge: #662d00;
+
+  /* Sky Blue (Scout, Roster, Info) */
+  --sky-top: #5ac4ff;
+  --sky-blue: #38bdf8;
+  --sky: #1166cf;                /* 5.44:1 with white text */
+  --sky-deep: #0b4da8;
+  --sky-edge: #073375;
+
+  /* Field Emerald (Match, Committed) */
+  --emerald-top: #3dd989;
+  --green: #127a46;              /* 5.36:1 with white text */
+  --emerald-deep: #0c5e35;
+  --green-edge: #074224;
+
+  /* Royal Purple (Awards Tab) */
+  --royal-top: #9e7bff;
+  --royal-mid: #6838d9;          /* 6.53:1 with white text */
+  --royal-deep: #4e23b8;
+  --royal-edge: #351482;
+
+  /* Semantic Surfaces & Text */
+  --text: #15223b;               /* 15.8:1 on white */
+  --text-muted: #475569;         /* 7.58:1 on white */
+  --focus-ring: #0058cc;         /* 6.43:1 on white */
+
+  --glass: rgba(255, 255, 255, 0.94);
+  --glass-strong: rgba(255, 255, 255, 0.97);
+  --glass-bg: rgba(255, 255, 255, 0.90);
+  --glass-border: rgba(255, 255, 255, 0.96);
+
+  /* --- 7. Glossy 3D Surface, Card & Button System Tokens --- */
+  --gloss-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.54) 0%, rgba(255, 255, 255, 0.16) 46%, rgba(255, 255, 255, 0) 52%);
+  --card-bg-3d: linear-gradient(180deg, rgba(255, 255, 255, 0.97) 0%, rgba(248, 251, 255, 0.94) 100%);
+  --card-border-3d: 2px solid rgba(255, 255, 255, 0.92);
+  --card-shadow-3d: 0 8px 20px rgba(20, 40, 80, 0.16), 0 3px 0 rgba(20, 40, 80, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.98);
+  --gold-plate-bg: linear-gradient(180deg, #ffdf73 0%, #e69215 54%, #bd6b00 100%);
+  --navy-plate-bg: linear-gradient(180deg, #274a8a 0%, #152b57 58%, #0d1d3d 100%);
+  --btn-shadow-depth: 0 4px 0;
+  --btn-shadow-drop: 0 8px 16px rgba(15, 31, 64, 0.22);
+
+  /* --- 8. Motion (Subtle Tactile Press & Rebound) --- */
+  --duration-fast: 150ms;
+  --duration-normal: 250ms;
+  --duration-bounce: 150ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-bounce: ease-out;
+}
+
+/* --- Responsive Breakpoint Token Adaptation (M3 5-tier + Apple Size Classes) --- */
+@media (min-width: 600px) {
+  :root {
+    --grid-margin: var(--space-6); /* 24px */
+    --grid-gutter: var(--space-4); /* 16px */
+    --app-max-width: 560px;
+  }
+}
+
+@media (min-width: 840px) {
+  :root {
+    --grid-margin: var(--space-6); /* 24px */
+    --grid-gutter: var(--space-6); /* 24px */
+    --app-max-width: 640px;
+  }
+}
+
+@media (min-width: 1200px) {
+  :root {
+    --grid-margin: var(--space-8); /* 32px */
+    --grid-gutter: var(--space-6); /* 24px */
+    --app-max-width: 720px;
+  }
+}

@@ -1,0 +1,365 @@
+/* ==========================================================================
+   06-unified-system.css — Unified Usability, Accessibility & Responsive Layer
+   Enforces Apple HIG + WCAG 2.2 AA across every page and component while
+   preserving the sports-magazine & anime baseball game visual identity.
+   ========================================================================== */
+
+/* --- 1. Global Typography, Focus, Safe Area & Reduced Motion --- */
+html {
+  font-size: 16px;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  line-height: 1.5;
+  overflow-x: hidden;
+}
+
+/* Tabular numerals for scores, stats, rates, dates, and AP counters */
+.scoreboard,
+.stats-table,
+.date-main,
+.ap-rem-label,
+.pmodal-career-val,
+.roster-ovr-num,
+.hero-ovr-val,
+.lineup-stat,
+.sn-score,
+[id*="stat"],
+[id*="score"] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Clear, WCAG AA+ keyboard focus indicators across all interactive elements */
+:where(button, a, input, select, textarea, [role="button"], [role="tab"], [tabindex]):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: var(--space-hairline);
+  box-shadow: 0 0 0 4px rgba(0, 88, 204, 0.22);
+}
+
+/* Respect OS reduced motion setting */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Subtle, clean scrollbars on mobile and desktop */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(14, 30, 58, 0.28) transparent;
+}
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background: rgba(14, 30, 58, 0.28);
+  border-radius: var(--radius-full);
+}
+
+/* --- 2. Responsive Shell & Safe Area (320px - 1600px+) --- */
+.phone-frame {
+  width: 100%;
+  max-width: var(--app-max-width);
+  min-width: 320px;
+  padding-top: var(--safe-top);
+  padding-bottom: calc(var(--space-20) + var(--safe-bottom));
+  box-sizing: border-box;
+}
+
+.phone-frame:not(.match-mode) .content-area {
+  padding-left: max(var(--space-3), var(--safe-left));
+  padding-right: max(var(--space-3), var(--safe-right));
+}
+
+@media (min-width: 600px) {
+  .phone-frame:not(.match-mode) .content-area {
+    padding-left: var(--grid-margin);
+    padding-right: var(--grid-margin);
+  }
+  .phone-frame:not(.match-mode) {
+    box-shadow: 0 0 48px rgba(9, 19, 38, 0.45);
+  }
+}
+
+@media (min-width: 840px) {
+  .roster-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+}
+
+/* --- 3. Minimum Touch Targets (Apple HIG 44px / Primary CTA 48px) --- */
+.btn-3d-primary {
+  min-height: var(--target-comfortable);
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-subhead);
+  border-radius: var(--radius-md);
+}
+
+.btn-3d-blue,
+.mini-btn,
+.roster-sort-btn,
+.roster-chip,
+.pmodal-tab-btn,
+.growth-legend-chip,
+.speed-btn,
+.denrei-btn,
+.sign-btn {
+  min-height: var(--target-min);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.btn-3d-blue,
+.mini-btn {
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--text-caption);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.mini-btn {
+  border-radius: var(--radius-sm);
+}
+
+/* Ensure secondary gray action buttons in modals stay readable & aligned */
+.btn-modal-secondary {
+  background: linear-gradient(180deg, #64748b 0%, #475569 100%) !important;
+  color: #ffffff !important;
+  border-color: #94a3b8 !important;
+  border-bottom-color: #334155 !important;
+}
+
+.btn-modal-primary {
+  width: auto;
+  min-width: 112px;
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-subhead);
+}
+
+.btn-danger-outline {
+  color: var(--crimson) !important;
+  border-color: #fda4af !important;
+  background: #fff1f2 !important;
+}
+
+/* --- 4. Roster Sort & Filter Grid (Eliminate Orphan Chip & Enforce 44px) --- */
+.roster-controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.roster-sort-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin-bottom: var(--space-0);
+}
+
+.roster-sort-btn {
+  padding: var(--space-2) var(--space-2);
+  font-size: var(--text-caption);
+}
+
+.roster-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-0);
+}
+
+.roster-filter-row--grade {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.roster-filter-row--pos {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.roster-chip {
+  padding: var(--space-2) var(--space-1);
+  font-size: var(--text-caption);
+  border-radius: var(--radius-full);
+  white-space: nowrap;
+}
+
+/* --- 5. Record & Settings Rows (Prevent Mid-Word Button Wrapping) --- */
+.settings-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-0);
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.settings-row:last-child {
+  border-bottom: none;
+  padding-bottom: var(--space-0);
+}
+
+.settings-row > div:first-child {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.settings-row-title {
+  font-size: var(--text-subhead);
+  font-weight: var(--weight-bold);
+  color: var(--navy);
+  line-height: var(--lh-subhead);
+}
+
+.settings-row-title--danger {
+  color: var(--crimson);
+}
+
+.settings-row-desc {
+  font-size: var(--text-caption);
+  color: var(--text-muted);
+  line-height: var(--lh-caption);
+  margin-top: var(--space-1);
+}
+
+.settings-row button {
+  min-height: var(--target-min);
+  padding: var(--space-2) var(--space-3);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* --- 6. Modals & Input Accessibility (iOS Safari Zoom Prevention) --- */
+.modal-backdrop {
+  padding: var(--space-4);
+  box-sizing: border-box;
+}
+
+.modal-panel {
+  padding: var(--space-4);
+  max-width: min(100%, 480px);
+  box-sizing: border-box;
+}
+
+.modal-title-text {
+  font-size: var(--text-body);
+  font-weight: var(--weight-heavy);
+  color: var(--navy);
+  line-height: var(--lh-body);
+  margin-bottom: var(--space-2);
+}
+
+.modal-desc-text {
+  font-size: var(--text-caption);
+  color: var(--text-muted);
+  line-height: var(--lh-caption);
+  margin-bottom: var(--space-3);
+}
+
+.scout-confirm-btns {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+#btn-close-modal {
+  min-height: var(--target-min);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-caption);
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+/* Prevent redundant clickable avatar styling inside open player modal */
+.pmodal-mini-hero .avatar-tap,
+.modal-hero-top .avatar-tap {
+  pointer-events: none;
+  cursor: default;
+}
+
+.pmodal-memo-textarea {
+  font-size: var(--text-body); /* Prevents iOS Safari auto-zoom on focus */
+  line-height: var(--lh-body);
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+}
+
+.school-name-input {
+  font-size: var(--text-body); /* Prevents iOS Safari auto-zoom on focus */
+  min-height: var(--target-min);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+}
+
+/* --- 7. Contrast, Pill Wrapping & Multi-Viewport Polish --- */
+.btn-3d-blue.btn-skip-passed,
+.btn-3d-blue:disabled.btn-skip-passed {
+  background: #e2e8f0 !important;
+  color: #475569 !important;
+  border-color: #94a3b8 !important;
+  border-bottom-color: #94a3b8 !important;
+  opacity: 0.85 !important;
+}
+
+/* Prevent awkward mid-word wrapping inside pills and section headers */
+.pill-tag,
+.ap-pill,
+.sec-badge,
+.section-badge,
+.home-sec-badge,
+.roster-affection-pill {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.sec-title,
+.section-header,
+.home-sec-header,
+.match-header-row {
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Prevent 320px horizontal overflow across tables and cards */
+.stats-table-wrap,
+.awards-table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 359px) {
+  .top-header {
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .top-header .ap-pill {
+    margin-left: auto;
+  }
+  .cmd-grid,
+  #cmd-action-grid {
+    gap: var(--space-2);
+  }
+}
+
+
