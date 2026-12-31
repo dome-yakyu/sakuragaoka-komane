@@ -201,9 +201,13 @@ function applyPlateAppearancePlay(m, pa, batter, isMyAttack, rngFn) {
 
   m.bases = [newB1, newB2, newB3];
   if (outsAdded > 0) m.outs += outsAdded;
+  if (pa && pa.isHit) {
+    if (isMyAttack) m.myHits = (m.myHits || 0) + 1;
+    else m.oppHits = (m.oppHits || 0) + 1;
+  }
   if (scored > 0) addMatchRuns(m, scored, isMyAttack);
 
-  const isSayonara = Boolean(!isMyAttack && scored > 0 && m.inning >= 8 && isTournamentMatch(m) && m.oppTotal > m.myTotal);
+  const isSayonara = Boolean(!isMyAttack && scored > 0 && m.inning >= 7 && m.oppTotal > m.myTotal);
   return {
     scored,
     outsAdded,

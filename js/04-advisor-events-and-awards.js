@@ -1,7 +1,7 @@
 // =========================================================================
 // === Ver1.6.0 New Features (All defined strictly before loadState()) ===
 // =========================================================================
-const GAME_VERSION = 'Ver1.8.1';
+const GAME_VERSION = 'Ver1.8.8';
 const GAME_TITLE = 'マドンナ甲子園';
 const GAME_SHORT_TITLE = 'マド甲';
 const DEFAULT_SCHOOL_NAME = '桜ヶ丘女子高校';
@@ -19,6 +19,10 @@ function syncHomeAdvisorBgState() {
   const isHomeVisible = Boolean(homeTab && !homeTab.classList.contains('hidden'));
   const showBg = Boolean(titleScreenDismissed && isHomeVisible && !state.subMode && !isMatchModeActive());
   frame.classList.toggle('home-advisor-active', showBg);
+  const homeSkipBtn = document.getElementById('btn-home-skip');
+  if (homeSkipBtn) {
+    homeSkipBtn.classList.toggle('hidden', !showBg);
+  }
 }
 
 // --- Ver1.7.2 / Ver1.7.3 次の予定を副顧問セリフへ自然に織り込む補助（3行収まり調整・loadState()より前に定義） ---
@@ -166,8 +170,8 @@ function getAdvisorHomeContext(st) {
   const monthIdx = Math.floor(weekInYear / 4); // 0:4月 .. 4:8月
   const tWeekInfo = s ? getPrefTournamentWeekInfo(weekIdx, s) : null;
   const nextTWeekInfo = s ? getPrefTournamentWeekInfo(weekIdx + 1, s) : null;
-  const fixedNow = s ? getScheduledEventForWeek(weekIdx) : null;
-  const fixedNext = s ? getScheduledEventForWeek(weekIdx + 1) : null;
+  const fixedNow = s ? getScheduledEventForWeek(weekInYear, s) : null;
+  const fixedNext = s ? getScheduledEventForWeek((weekInYear + 1) % 48, s) : null;
   const isTournamentWeek = Boolean((tWeekInfo && !tWeekInfo.weekDone) || (fixedNow && !isFixedTournamentWeekDone(s)));
   const isPreTournament = Boolean(!isTournamentWeek && (nextTWeekInfo || fixedNext));
   const isCampSeason = (monthIdx === 4 || monthIdx === 8); // 8月夏合宿 / 12月冬強化
@@ -213,6 +217,132 @@ function getAdvisorMatchResultContext(advisorId, myTotal, oppTotal) {
     toneClass: 'draw',
     speech: def.speeches.draw[0]
   };
+}
+
+// --- Ver1.8.4 重要な週（大会週・招待試合・合宿・季節イベント）前の副顧問セリフ画面 ---
+function buildAdvisorWeekNotice(weekIndex, st) {
+  const s = st || (typeof state !== 'undefined' ? state : null);
+  if (!s || typeof weekIndex !== 'number') return null;
+  const weekInYear = weekIndex % 48;
+  const adv = getAdvisorDef(s.advisorId);
+  const isYuki = adv.id === 'hiiragi_yuki';
+  const weekLabel = typeof getCalendarLabel === 'function' ? getCalendarLabel(weekIndex) : '';
+
+  const tInfo = typeof getPrefTournamentWeekInfo === 'function' ? getPrefTournamentWeekInfo(weekIndex, s) : null;
+  if (tInfo && !tInfo.weekDone && tInfo.match) {
+    const def = (typeof PREF_TOURNAMENT_DEFS !== 'undefined' && PREF_TOURNAMENT_DEFS[tInfo.eventId])
+      || (typeof NATIONAL_TOURNAMENT_DEFS !== 'undefined' && NATIONAL_TOURNAMENT_DEFS[tInfo.eventId])
+      || null;
+    const dayIdx = (def && Array.isArray(def.weeks)) ? def.weeks.indexOf(weekInYear) : -1;
+    const dayStr = dayIdx >= 0 ? `${dayIdx + 1}日目` : '';
+    const roundLbl = tInfo.match.roundLabel || '';
+    const speech = isYuki
+      ? `「監督、今週はいよいよ${tInfo.eventName}${dayStr}（${roundLbl}）でございます。万全の采配で、必ず勝利を掴みましょう。」`
+      : `「今週は${tInfo.eventName}${dayStr}です！まずは${roundLbl}、絶対に勝ちましょう！」`;
+    return {
+      weekIndex,
+      category: 'tournament',
+      badge: tInfo.isNational ? '全国大会' : '公式戦・大会週',
+      title: `${tInfo.eventName}${dayStr ? ' ' + dayStr : ''}`,
+      sub: `${weekLabel} ／ ${roundLbl} vs ${tInfo.match.oppDisplay || tInfo.match.oppSchool}`,
+      speech,
+      pattern: '04_focus',
+      runSeasonalOnClose: false
+    };
+  }
+
+  const fixedEv = typeof getScheduledEventForWeek === 'function' ? getScheduledEventForWeek(weekInYear, s) : null;
+  if (fixedEv && !(typeof isFixedTournamentWeekDone === 'function' && isFixedTournamentWeekDone(s))) {
+    const speech = isYuki
+      ? `「監督、今週は${fixedEv.oppSchool}との${fixedEv.eventName}でございます。大会前の大切な実戦ですので、確実に勝利を狙いましょう。」`
+      : `「今週は${fixedEv.oppSchool}との${fixedEv.eventName}です！新チームの力を見せるチャンス、絶対に勝ちましょう！」`;
+    return {
+      weekIndex,
+      category: 'invite',
+      badge: '春の特別試合',
+      title: fixedEv.eventName,
+      sub: `${weekLabel} ／ vs ${fixedEv.oppSchool}`,
+      speech,
+      pattern: '04_focus',
+      runSeasonalOnClose: false
+    };
+  }
+
+  const seasonalEv = typeof getSeasonalEventDefForWeek === 'function' ? getSeasonalEventDefForWeek(weekInYear) : null;
+  if (seasonalEv && s.lastSeasonalEventWeek !== weekIndex) {
+    let speech = '';
+    if (seasonalEv.type === 'camp') {
+      speech = isYuki
+        ? `「監督、今週は${seasonalEv.name}を実施いたします。集中的な強化練習で、チーム全体の底上げを図りましょう。」`
+        : `「今週はいよいよ${seasonalEv.name}です！全員でみっちり鍛えて、ひと回り大きくなりましょう！」`;
+    } else if (seasonalEv.id === 'christmas') {
+      speech = isYuki
+        ? '「監督、今週はクリスマスイベントでございます。日頃の鍛錬を労い、チームの結束をさらに深めましょう。」'
+        : '「メリークリスマス、監督っ！今週はクリスマスイベントです！みんなとの絆が深まるといいですね！」';
+    } else {
+      speech = isYuki
+        ? `「監督、今週は${seasonalEv.name}でございます。部員たちの士気も高まっておりますよ。」`
+        : `「監督っ！今週は${seasonalEv.name}ですよ〜！部員のみんなもソワソワしてるみたいです！」`;
+    }
+    return {
+      weekIndex,
+      category: seasonalEv.type === 'camp' ? 'camp' : 'seasonal',
+      badge: seasonalEv.type === 'camp' ? '強化合宿' : '季節イベント',
+      title: `${seasonalEv.icon} ${seasonalEv.name}`,
+      sub: weekLabel,
+      speech,
+      pattern: '01_normal',
+      runSeasonalOnClose: true
+    };
+  }
+
+  return null;
+}
+
+function renderAdvisorWeekNoticeOverlay() {
+  const ov = document.getElementById('advisor-week-notice-overlay');
+  if (!ov) return;
+  const notice = state && state.pendingAdvisorWeekNotice;
+  if (!notice || !titleScreenDismissed || !state.introDone || !state.schoolNameConfirmed || !state.advisorConfirmed || !state.homePref || state.pendingWeekReport || state.pendingNewYearReport || state.pendingRetireReport) {
+    ov.classList.add('hidden');
+    return;
+  }
+  const adv = getAdvisorDef(state.advisorId);
+  const imgSrc = getAdvisorImagePath(adv.id, notice.pattern || '01_normal');
+  ov.classList.remove('hidden');
+  ov.innerHTML = `
+    <div class="advisor-notice-card ${adv.themeClass} is-${notice.category || 'tournament'}">
+      <div class="advisor-notice-top">
+        <span class="advisor-notice-badge">${escapeHtmlText(notice.badge || '重要なお知らせ')}</span>
+        <div class="advisor-notice-title">${escapeHtmlText(notice.title || '')}</div>
+        ${notice.sub ? `<div class="advisor-notice-sub">${escapeHtmlText(notice.sub)}</div>` : ''}
+      </div>
+      <div class="advisor-notice-stage">
+        <img src="${imgSrc}" alt="${escapeHtmlText(adv.name)} 立ち絵" class="advisor-notice-img">
+      </div>
+      <div class="advisor-notice-dialog">
+        <div class="advisor-notice-speaker">
+          <span class="advisor-notice-name">${escapeHtmlText(adv.name)}</span>
+          <span class="advisor-notice-role">${escapeHtmlText(adv.roleTitle)}</span>
+        </div>
+        <div class="advisor-notice-speech">${escapeHtmlText(notice.speech || '')}</div>
+      </div>
+      <button type="button" class="btn-3d-primary advisor-notice-next-btn" id="btn-advisor-notice-next">次へ</button>
+    </div>
+  `;
+  const nextBtn = document.getElementById('btn-advisor-notice-next');
+  if (nextBtn) {
+    nextBtn.addEventListener('click', () => runAfterTap(() => {
+      const shouldRunSeasonal = Boolean(state.pendingAdvisorWeekNotice && state.pendingAdvisorWeekNotice.runSeasonalOnClose);
+      state.pendingAdvisorWeekNotice = null;
+      playSelectSE();
+      if (shouldRunSeasonal && getSeasonalEventDefForWeek(state.weekIndex % 48) && state.lastSeasonalEventWeek !== state.weekIndex) {
+        runSeasonalEventForWeek(state.weekIndex, { silent: false });
+      }
+      saveState();
+      renderAll();
+    }));
+  }
 }
 
 function renderAdvisorSelectOverlay() {
@@ -414,6 +544,10 @@ function renderTitleScreenOverlay() {
       </div>
     </div>
   `;
+
+  if (typeof scheduleBgmPreload === 'function') {
+    scheduleBgmPreload('menu', 120);
+  }
 
   const continueBtn = document.getElementById('btn-title-continue');
   if (continueBtn) {
@@ -674,30 +808,39 @@ function closeSchoolNameEditModal() {
 }
 
 // --- 2. 実ファイルBGM再生（クロスフェード対応）＆ 低遅延多重SE再生 ---
-const BGM_VOLUME = 0.35;
-const SE_SELECT_VOLUME = 0.7;
+const BGM_VOLUME = 0.5;
+const SE_SELECT_VOLUME = 0.9;
 const BGM_FADE_MS = 400;
-const SE_POOL_SIZE = 6;
+const BGM_RESUME_DELAY_MS = 160;
+const SE_POOL_SIZE = 8;
 
 const AUDIO_ASSET_PATHS = {
   menu: './assets/audio/bgm_menu.mp3',
   match: './assets/audio/bgm_match.mp3',
+  graduation: './assets/audio/bgm_graduation.mp3',
   selectSe: './assets/audio/se_main_03_marimba_sunny.wav'
 };
 
-const bgmAudioMap = { menu: null, match: null };
-const bgmFadeRafMap = { menu: 0, match: 0 };
+const BGM_KEYS = ['menu', 'match', 'graduation'];
+const bgmAudioMap = { menu: null, match: null, graduation: null };
+const bgmLoadState = { menu: 'idle', match: 'idle', graduation: 'idle' };
+const bgmPreloadScheduled = { menu: false, match: false, graduation: false };
+const bgmFadeRafMap = { menu: 0, match: 0, graduation: 0 };
 let bgmActiveKey = null;
+let bgmPendingPlayKey = null;
+let bgmResumeTimer = 0;
 
 let seSelectBuffer = null;
 let seSelectLoading = false;
 let seSelectPool = [];
 let seSelectPoolIdx = 0;
+let audioCtxUnlockedOnce = false;
 
 function getAudioAssetUrl(key) {
   const fallback = AUDIO_ASSET_PATHS[key] || '';
-  if (typeof window !== 'undefined' && window.__PREVIEW_AUDIO_URIS && window.__PREVIEW_AUDIO_URIS[key]) {
-    return window.__PREVIEW_AUDIO_URIS[key];
+  if (typeof window !== 'undefined' && window.__PREVIEW_AUDIO_URIS) {
+    if (window.__PREVIEW_AUDIO_URIS[key]) return window.__PREVIEW_AUDIO_URIS[key];
+    if (fallback && window.__PREVIEW_AUDIO_URIS[fallback]) return window.__PREVIEW_AUDIO_URIS[fallback];
   }
   return fallback;
 }
@@ -709,6 +852,26 @@ function ensureBgmAudioCtx() {
     audioCtx = new Ctx();
   }
   return audioCtx;
+}
+
+function unlockAudioSystem() {
+  const ctx = ensureBgmAudioCtx();
+  if (ctx) {
+    if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
+      ctx.resume().catch(() => {});
+    }
+    if (!audioCtxUnlockedOnce) {
+      audioCtxUnlockedOnce = true;
+      try {
+        const silentBuf = ctx.createBuffer(1, 1, 22050);
+        const src = ctx.createBufferSource();
+        src.buffer = silentBuf;
+        src.connect(ctx.destination);
+        src.start(0);
+      } catch (e) {}
+    }
+  }
+  preloadSelectSE();
 }
 
 function initSelectSEPool() {
@@ -733,7 +896,7 @@ function preloadSelectSE() {
   const src = getAudioAssetUrl('selectSe');
   fetch(src)
     .then(res => (res.ok ? res.arrayBuffer() : Promise.reject(new Error('SE fetch failed'))))
-    .then(buf => ctx.decodeAudioData(buf))
+    .then(buf => ctx.decodeAudioData(buf.slice(0)))
     .then(decoded => {
       seSelectBuffer = decoded;
       seSelectLoading = false;
@@ -743,47 +906,181 @@ function preloadSelectSE() {
     });
 }
 
+function playDecodedSelectSE(ctx) {
+  if (!ctx || !seSelectBuffer || ctx.state !== 'running') return false;
+  if (typeof document !== 'undefined' && document.hidden) return false;
+  try {
+    const now = ctx.currentTime;
+    const srcNode = ctx.createBufferSource();
+    const gainNode = ctx.createGain();
+    srcNode.buffer = seSelectBuffer;
+    gainNode.gain.setValueAtTime(SE_SELECT_VOLUME, now);
+    srcNode.connect(gainNode);
+    gainNode.connect(ctx.destination);
+    srcNode.start(now);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function playFallbackPoolSelectSE() {
+  if (typeof document !== 'undefined' && document.hidden) return;
+  initSelectSEPool();
+  if (seSelectPool.length === 0) return;
+  let picked = null;
+  for (let i = 0; i < seSelectPool.length; i++) {
+    const idx = (seSelectPoolIdx + i) % seSelectPool.length;
+    const cand = seSelectPool[idx];
+    if (cand && (cand.paused || cand.ended)) {
+      picked = cand;
+      seSelectPoolIdx = (idx + 1) % seSelectPool.length;
+      break;
+    }
+  }
+  if (!picked) {
+    picked = seSelectPool[seSelectPoolIdx % seSelectPool.length];
+    seSelectPoolIdx = (seSelectPoolIdx + 1) % seSelectPool.length;
+  }
+  try {
+    if (!picked.paused) picked.pause();
+    picked.volume = SE_SELECT_VOLUME;
+    picked.currentTime = 0;
+    const p = picked.play();
+    if (p && typeof p.catch === 'function') p.catch(() => {});
+  } catch (e) {}
+}
+
 function playSelectSE() {
   if (typeof state !== 'undefined' && state && !state.soundOn) return;
+  if (typeof document !== 'undefined' && document.hidden) return;
   try {
     preloadSelectSE();
     const ctx = ensureBgmAudioCtx();
-    if (ctx && ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
+    if (ctx && seSelectBuffer) {
+      if (ctx.state === 'running') {
+        if (playDecodedSelectSE(ctx)) return;
+      } else if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
+        const reqTime = performance.now();
+        ctx.resume()
+          .then(() => {
+            if (performance.now() - reqTime <= 280) {
+              if (!playDecodedSelectSE(ctx)) {
+                playFallbackPoolSelectSE();
+              }
+            }
+          })
+          .catch(() => {
+            playFallbackPoolSelectSE();
+          });
+        return;
+      }
     }
-    if (ctx && seSelectBuffer && ctx.state === 'running') {
-      const srcNode = ctx.createBufferSource();
-      const gainNode = ctx.createGain();
-      srcNode.buffer = seSelectBuffer;
-      gainNode.gain.setValueAtTime(SE_SELECT_VOLUME, ctx.currentTime);
-      srcNode.connect(gainNode);
-      gainNode.connect(ctx.destination);
-      srcNode.start(0);
-      return;
-    }
-    if (seSelectPool.length > 0) {
-      const a = seSelectPool[seSelectPoolIdx % seSelectPool.length];
-      seSelectPoolIdx = (seSelectPoolIdx + 1) % seSelectPool.length;
-      a.volume = SE_SELECT_VOLUME;
-      try { a.currentTime = 0; } catch (e) {}
-      const p = a.play();
-      if (p && typeof p.catch === 'function') p.catch(() => {});
-    }
+    playFallbackPoolSelectSE();
   } catch (e) {}
 }
 
 function getOrCreateBgmAudio(key) {
+  if (!BGM_KEYS.includes(key)) return null;
   if (!bgmAudioMap[key]) {
-    const a = new Audio(getAudioAssetUrl(key));
+    const a = new Audio();
     a.loop = true;
-    a.preload = 'auto';
+    a.preload = 'none';
     a.volume = 0;
+    const onReady = () => {
+      bgmLoadState[key] = 'ready';
+      if (bgmPendingPlayKey === key && !document.hidden && bgmUnlocked && typeof state !== 'undefined' && state && state.bgmOn && getDesiredBgmKey() === key) {
+        bgmPendingPlayKey = null;
+        startBgmLoop();
+      }
+    };
+    const onErr = () => {
+      if (bgmLoadState[key] === 'loading') {
+        bgmLoadState[key] = 'error';
+      }
+      if (bgmPendingPlayKey === key) {
+        bgmPendingPlayKey = null;
+      }
+    };
+    if (typeof a.addEventListener === 'function') {
+      a.addEventListener('canplay', onReady);
+      a.addEventListener('canplaythrough', onReady);
+      a.addEventListener('error', onErr);
+    }
     bgmAudioMap[key] = a;
   }
   return bgmAudioMap[key];
 }
 
+function preloadBgmTrack(key) {
+  if (!BGM_KEYS.includes(key)) return null;
+  const a = getOrCreateBgmAudio(key);
+  if (!a) return null;
+  if (bgmLoadState[key] === 'loading' || bgmLoadState[key] === 'ready') {
+    return a;
+  }
+  const src = getAudioAssetUrl(key);
+  if (!src) return a;
+  bgmLoadState[key] = 'loading';
+  try {
+    a.preload = 'auto';
+    if (a.src !== src) {
+      a.src = src;
+    }
+    if (typeof a.load === 'function') {
+      a.load();
+    }
+    if (typeof a.readyState === 'number' && a.readyState >= 2) {
+      bgmLoadState[key] = 'ready';
+    }
+  } catch (e) {
+    bgmLoadState[key] = 'error';
+  }
+  return a;
+}
+
+function scheduleBgmPreload(key, delayMs) {
+  if (!BGM_KEYS.includes(key)) return;
+  if (bgmPreloadScheduled[key] || bgmLoadState[key] === 'loading' || bgmLoadState[key] === 'ready') return;
+  bgmPreloadScheduled[key] = true;
+  const wait = typeof delayMs === 'number' && delayMs >= 0 ? delayMs : 60;
+  const kick = () => {
+    setTimeout(() => {
+      preloadBgmTrack(key);
+    }, wait);
+  };
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(() => kick());
+  } else {
+    kick();
+  }
+}
+
+function isBgmTrackReady(key, audioEl) {
+  const a = audioEl || bgmAudioMap[key];
+  if (!a) return false;
+  if (bgmLoadState[key] === 'ready') return true;
+  if (typeof a.readyState === 'number') {
+    if (a.readyState >= 2) {
+      bgmLoadState[key] = 'ready';
+      return true;
+    }
+    return false;
+  }
+  return Boolean(a.src);
+}
+
+function isGraduationCeremonyVisible() {
+  if (typeof state === 'undefined' || !state || !state.pendingGraduationCeremony) return false;
+  if (!titleScreenDismissed || !state.introDone || !state.schoolNameConfirmed || !state.advisorConfirmed || !state.homePref) return false;
+  if (state.pendingWeekReport || state.pendingNewYearReport || state.pendingRetireReport || state.pendingAdvisorWeekNotice || state.pendingDraftReport) return false;
+  return true;
+}
+
 function getDesiredBgmKey() {
+  if (isGraduationCeremonyVisible()) {
+    return 'graduation';
+  }
   if (typeof state !== 'undefined' && state && state.match && !state.match.finished) {
     return 'match';
   }
@@ -827,9 +1124,14 @@ function fadeBgmAudio(key, targetVol, durationMs, onDone) {
 }
 
 function stopBgmLoop(immediate) {
+  if (bgmResumeTimer) {
+    clearTimeout(bgmResumeTimer);
+    bgmResumeTimer = 0;
+  }
   const prevKey = bgmActiveKey;
   bgmActiveKey = null;
-  ['menu', 'match'].forEach(k => {
+  bgmPendingPlayKey = null;
+  BGM_KEYS.forEach(k => {
     const a = bgmAudioMap[k];
     if (!a) return;
     cancelBgmFade(k);
@@ -855,8 +1157,8 @@ function startBgmLoop(opts) {
   if (document.hidden || !bgmUnlocked) return;
 
   const desired = getDesiredBgmKey();
-  const other = desired === 'match' ? 'menu' : 'match';
-  const nextAudio = getOrCreateBgmAudio(desired);
+  const nextAudio = preloadBgmTrack(desired);
+  if (!nextAudio) return;
 
   if (bgmActiveKey === desired && !nextAudio.paused) {
     if (nextAudio.volume < BGM_VOLUME - 0.01 && !bgmFadeRafMap[desired]) {
@@ -865,22 +1167,50 @@ function startBgmLoop(opts) {
     return;
   }
 
-  const prevAudio = bgmAudioMap[other];
-  if (prevAudio && !prevAudio.paused) {
-    fadeBgmAudio(other, 0, BGM_FADE_MS, () => {
-      if (bgmActiveKey !== other) {
-        try { prevAudio.pause(); } catch (e) {}
+  BGM_KEYS.forEach(other => {
+    if (other === desired) return;
+    const prevAudio = bgmAudioMap[other];
+    if (prevAudio && !prevAudio.paused) {
+      fadeBgmAudio(other, 0, BGM_FADE_MS, () => {
+        if (bgmActiveKey !== other) {
+          try { prevAudio.pause(); } catch (e) {}
+        }
+      });
+    } else if (prevAudio) {
+      cancelBgmFade(other);
+      try { prevAudio.volume = 0; } catch (e) {}
+    }
+  });
+
+  if (!isBgmTrackReady(desired, nextAudio)) {
+    // 読み込み中は無音のままUI操作を止めず、再生可能になり次第フェードイン開始
+    bgmPendingPlayKey = desired;
+    bgmActiveKey = null;
+    cancelBgmFade(desired);
+    try { nextAudio.volume = 0; } catch (e) {}
+    try {
+      const p = nextAudio.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          if (getDesiredBgmKey() === desired && !document.hidden && state && state.bgmOn && bgmUnlocked) {
+            bgmLoadState[desired] = 'ready';
+            bgmPendingPlayKey = null;
+            bgmActiveKey = desired;
+            fadeBgmAudio(desired, BGM_VOLUME, BGM_FADE_MS);
+          } else {
+            try { nextAudio.volume = 0; nextAudio.pause(); } catch (e) {}
+          }
+        }).catch(() => {});
       }
-    });
-  } else if (prevAudio) {
-    cancelBgmFade(other);
-    try { prevAudio.volume = 0; } catch (e) {}
+    } catch (e) {}
+    return;
   }
 
-  if ((opts && opts.resetTime) || (desired === 'match' && bgmActiveKey !== 'match')) {
+  if ((opts && opts.resetTime) || ((desired === 'match' || desired === 'graduation') && bgmActiveKey !== desired)) {
     try { nextAudio.currentTime = 0; } catch (e) {}
   }
 
+  bgmPendingPlayKey = null;
   bgmActiveKey = desired;
   cancelBgmFade(desired);
   try { nextAudio.volume = 0; } catch (e) {}
@@ -890,6 +1220,8 @@ function startBgmLoop(opts) {
       .then(() => {
         if (bgmActiveKey === desired && !document.hidden && state && state.bgmOn) {
           fadeBgmAudio(desired, BGM_VOLUME, BGM_FADE_MS);
+        } else {
+          try { nextAudio.volume = 0; nextAudio.pause(); } catch (e) {}
         }
       })
       .catch(() => {
@@ -902,13 +1234,42 @@ function startBgmLoop(opts) {
   }
 }
 
+function handleAppAudioHide() {
+  stopBgmLoop(true);
+  seSelectPool.forEach(a => {
+    try {
+      if (a && !a.paused) a.pause();
+    } catch (e) {}
+  });
+  if (audioCtx && audioCtx.state === 'running') {
+    try { audioCtx.suspend().catch(() => {}); } catch (e) {}
+  }
+}
+
+function handleAppAudioShow() {
+  if (bgmResumeTimer) {
+    clearTimeout(bgmResumeTimer);
+    bgmResumeTimer = 0;
+  }
+  bgmResumeTimer = setTimeout(() => {
+    bgmResumeTimer = 0;
+    if (document.hidden) return;
+    if (audioCtx && (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted')) {
+      try { audioCtx.resume().catch(() => {}); } catch (e) {}
+    }
+    if (bgmUnlocked && typeof state !== 'undefined' && state && state.bgmOn) {
+      startBgmLoop();
+    }
+  }, BGM_RESUME_DELAY_MS);
+}
+
 function syncBgmPlayback(opts) {
   if (typeof state === 'undefined' || !state || !state.bgmOn) {
     stopBgmLoop(false);
     return;
   }
   if (document.hidden) {
-    stopBgmLoop(true);
+    handleAppAudioHide();
     return;
   }
   if (bgmUnlocked) {
@@ -1585,21 +1946,23 @@ function renderSeasonalEventOverlay() {
   }).join('');
 
   ov.innerHTML = `
-    <div class="week-report-card">
-      <div class="seasonal-banner ${rep.id}">
+    <div class="week-report-card seasonal-report-card">
+      <div class="seasonal-banner ${rep.id}" style="flex-shrink:0;">
         <div class="week-banner-sub">${escapeHtmlText(getMySchoolName(state))} ・ ${rep.weekLabel}</div>
         <div class="week-banner-main">${rep.icon} ${rep.name} 結果</div>
       </div>
-      <div style="background:#f8fafd; border-left:3.5px solid var(--crimson); border-radius: var(--radius-sm); padding: var(--space-2) var(--space-3); font-size:12px; font-weight:700; color:var(--text); margin-bottom: var(--space-2);">
-        ${rep.speech}
+      <div class="seasonal-scroll-body" id="seasonal-event-scroll">
+        <div style="background:#f8fafd; border-left:3.5px solid var(--crimson); border-radius: var(--radius-sm); padding: var(--space-2) var(--space-3); font-size:12px; font-weight:700; color:var(--text); margin-bottom: var(--space-2);">
+          ${rep.speech}
+        </div>
+        ${awkSec}
+        ${abSec}
+        <div class="report-sec" style="margin-bottom:0;">
+          <div class="report-sec-title">${rep.type === 'camp' ? `参加メンバーの能力上昇（${(rep.playerOutcomes || []).length}名）` : 'イベント対象選手の成長（好感度で効果UP）'}</div>
+          <div class="camp-outcomes-scroll">${outcomesHtml}</div>
+        </div>
       </div>
-      ${awkSec}
-      ${abSec}
-      <div class="report-sec">
-        <div class="report-sec-title">${rep.type === 'camp' ? `参加メンバーの能力上昇（${(rep.playerOutcomes || []).length}名）` : 'イベント対象選手の成長（好感度で効果UP）'}</div>
-        <div style="max-height:190px; overflow-y:auto;">${outcomesHtml}</div>
-      </div>
-      <button type="button" class="btn-3d-primary" id="btn-seasonal-event-ok">確認して週末へ進む</button>
+      <button type="button" class="btn-3d-primary" id="btn-seasonal-event-ok" style="flex-shrink:0;">確認して週末へ進む</button>
     </div>
   `;
   const okBtn = document.getElementById('btn-seasonal-event-ok');
@@ -2231,4 +2594,672 @@ function renderAwardsTab() {
     });
   });
 }
+
+// =========================================================================
+// === Ver1.8.6 卒業生システム（名簿保存・進路・ドラフト・卒業式・帰省） ===
+// =========================================================================
+const PRO_DRAFT_TEAMS = [
+  '東京サクラスターズ',
+  '大阪ゴールドフェニックス',
+  '福岡ブルーウェーブス',
+  '名古屋ロイヤルウィングス',
+  '仙台ノースファルコンズ',
+  '広島クリムゾンローズ'
+];
+
+const GRADUATE_CAREER_DEFS = {
+  pro: {
+    id: 'pro',
+    title: 'プロ野球選手',
+    icon: '⚾',
+    badgeClass: 'career-pro',
+    defaultDetail: '女子プロ野球の舞台へ羽ばたく',
+    gradQuote: '「監督とこのグラウンドで流した汗は一生の宝物です！プロの舞台でも全力で戦ってきます！」',
+    homecomingQuotes: [
+      '「監督っ！プロの現場でも高校時代の基礎練習が一番活きてます！今日は後輩たちにも差し入れ持ってきました！」',
+      '「シーズンオフで帰ってきました！やっぱりこのグラウンドの匂いを嗅ぐと背筋が伸びますね！」'
+    ]
+  },
+  nurse: {
+    id: 'nurse',
+    title: '看護師',
+    icon: '🏥',
+    badgeClass: 'career-care',
+    defaultDetail: '優しさと責任感で患者さんを支える看護師',
+    gradQuote: '「部活で学んだ思いやりと粘り強さを活かして、たくさんの人を笑顔にできる看護師になります！」',
+    homecomingQuotes: [
+      '「監督、お元気ですか？病院は忙しいですけど、野球部で鍛えた体力のおかげで毎日頑張れてます！」',
+      '「お休みをもらえたので顔を見に来ました！後輩のみんな、ケガだけは気をつけてね！」'
+    ]
+  },
+  nursery: {
+    id: 'nursery',
+    title: '保育士',
+    icon: '🧸',
+    badgeClass: 'career-care',
+    defaultDetail: '子どもたちと笑顔あふれる毎日をつくる保育士',
+    gradQuote: '「監督にたくさん励ましてもらったように、今度は私が子どもたちを笑顔にできる保育士を目指します！」',
+    homecomingQuotes: [
+      '「監督ーっ！園の子どもたちとキャッチボールしてたら、高校時代を思い出して会いに来ちゃいました！」',
+      '「みんな元気そうですね！今度、園のみんなと一緒に応援に来てもいいですか？」'
+    ]
+  },
+  dancer: {
+    id: 'dancer',
+    title: 'ダンサー',
+    icon: '💃',
+    badgeClass: 'career-stage',
+    defaultDetail: '抜群の俊敏さと表現力でステージを彩るダンサー',
+    gradQuote: '「グラウンドを駆け抜けたフットワークを武器に、今度はステージの上で輝いてみせます！」',
+    homecomingQuotes: [
+      '「監督、お久しぶりです！こないだ大きなステージに立ったんです！高校の走り込みが効いてますよ〜！」',
+      '「リハーサルの合間に帰ってきました！後輩たちのステップワーク、キレがあっていいですね！」'
+    ]
+  },
+  singer: {
+    id: 'singer',
+    title: '歌手',
+    icon: '🎤',
+    badgeClass: 'career-stage',
+    defaultDetail: '力強い歌声で多くの人に勇気を届ける歌手',
+    gradQuote: '「ベンチで声を張り上げた毎日が私の原点です。いつかこのチームへの応援歌を歌わせてください！」',
+    homecomingQuotes: [
+      '「監督！新しい曲が決まったので一番に報告しに来ました！いつか球場でも歌えるように頑張ります！」',
+      '「ライブツアーの合間に寄っちゃいました！みんなの元気な声出しを聞くとパワーもらえますね！」'
+    ]
+  },
+  model: {
+    id: 'model',
+    title: 'モデル',
+    icon: '✨',
+    badgeClass: 'career-stage',
+    defaultDetail: '凛とした佇まいと笑顔で魅せるファッションモデル',
+    gradQuote: '「野球部で培った姿勢と芯の強さを大切に、新しい世界でも自分らしく輝いていきます！」',
+    homecomingQuotes: [
+      '「監督、お久しぶりです！撮影の帰りに近くを通ったので寄ってみました。相変わらず活気がありますね！」',
+      '「雑誌のお仕事が増えてきたんです！でも、ユニフォームを着ていた頃の自分が今でも一番好きです。」'
+    ]
+  },
+  trainer: {
+    id: 'trainer',
+    title: 'スポーツトレーナー',
+    icon: '💪',
+    badgeClass: 'career-sports',
+    defaultDetail: 'アスリートの体と心を支える専門トレーナー',
+    gradQuote: '「選手としての経験を活かして、次は支える側からスポーツの世界に貢献していきます！」',
+    homecomingQuotes: [
+      '「監督！最新のストレッチメニューを持ってきたので、よかったら後輩たちのアップに取り入れてみてください！」',
+      '「トレーナーの勉強、すごく楽しいです！高校時代のフォーム分析メモが今でも役に立ってますよ！」'
+    ]
+  },
+  university: {
+    id: 'university',
+    title: '大学進学',
+    icon: '🎓',
+    badgeClass: 'career-study',
+    defaultDetail: '大学で学びながら夢をさらに広げる進学コース',
+    gradQuote: '「高校野球でやり切った自信を胸に、大学でも勉強にスポーツに全力で挑戦してきます！」',
+    homecomingQuotes: [
+      '「監督、長期休みなので帰ってきました！大学でも野球サークルで白球を追いかけてますよ！」',
+      '「後輩たち、すごく成長してますね！私も大学で負けないくらい頑張らないと！」'
+    ]
+  },
+  civil_servant: {
+    id: 'civil_servant',
+    title: '公務員',
+    icon: '🏛️',
+    badgeClass: 'career-solid',
+    defaultDetail: '堅実な仕事ぶりで地域社会を支える公務員',
+    gradQuote: '「チームを支えた守りの意識を忘れず、地域のみなさんの力になれるよう誠実に働きます！」',
+    homecomingQuotes: [
+      '「監督、ご無沙汰しております。地元の役所で働いていると、母校の活躍が話題になって本当に嬉しいです！」',
+      '「有給をいただけたので差し入れをお持ちしました。次の大会も応援しております！」'
+    ]
+  },
+  office: {
+    id: 'office',
+    title: '会社員',
+    icon: '💼',
+    badgeClass: 'career-solid',
+    defaultDetail: 'チームワークを武器に社会で活躍するビジネスパーソン',
+    gradQuote: '「野球部で学んだ挨拶とチームワークを胸に、社会人としても全力プレーで頑張ります！」',
+    homecomingQuotes: [
+      '「監督、お疲れさまです！仕事の合間に母校の試合結果をチェックするのが一番の楽しみなんです！」',
+      '「久しぶりにグラウンドを見に来ました！後輩たちにスポーツドリンク差し入れしておきましたよ！」'
+    ]
+  }
+};
+
+function computeGraduatePerfScore(grad, st) {
+  const snap = (grad && grad.careerStatsSnapshot)
+    ? grad.careerStatsSnapshot
+    : (typeof collectPlayerCareerStats === 'function' ? collectPlayerCareerStats(grad, st) : null);
+  if (!snap || !snap.totals) return 0;
+  const t = snap.totals;
+  if (snap.isPit) {
+    const games = t.games || 0;
+    const wins = t.wins || 0;
+    const outs = t.outs || 0;
+    const runs = t.runs || 0;
+    const so = t.so || 0;
+    const era = outs > 0 ? (runs * 27) / outs : 6.0;
+    let sc = wins * 3.0 + Math.min(12, games * 0.8) + Math.min(10, so * 0.25);
+    if (outs >= 15) {
+      if (era <= 2.0) sc += 8;
+      else if (era <= 3.2) sc += 4;
+    }
+    return Math.round(sc * 10) / 10;
+  }
+  const ab = t.ab || 0;
+  const hits = t.hits || 0;
+  const hr = t.hr || 0;
+  const rbi = t.rbi || 0;
+  const avg = ab > 0 ? hits / ab : 0;
+  let sc = hr * 3.2 + rbi * 0.6 + Math.min(10, hits * 0.45);
+  if (ab >= 10) {
+    if (avg >= 0.35) sc += 8;
+    else if (avg >= 0.28) sc += 4;
+  }
+  return Math.round(sc * 10) / 10;
+}
+
+function buildGraduateCareerStatsSummary(grad, st) {
+  const snap = (grad && grad.careerStatsSnapshot)
+    ? grad.careerStatsSnapshot
+    : (typeof collectPlayerCareerStats === 'function' ? collectPlayerCareerStats(grad, st) : null);
+  if (!snap || !snap.rows || snap.rows.length === 0) return '公式・練習試合の記録なし';
+  const t = snap.totals;
+  if (snap.isPit) {
+    const era = typeof formatPitcherEra === 'function' ? formatPitcherEra(t.runs, t.outs) : '-';
+    return `通算 ${t.games}登板 ${t.wins}勝${t.losses}敗 / 防御率${era} / ${t.so}奪三振`;
+  }
+  const avg = typeof formatBattingAvg === 'function' ? formatBattingAvg(t.hits, t.ab) : '.000';
+  return `通算 ${t.games}試合 打率${avg} / ${t.hits}安打 ${t.hr}本 ${t.rbi}打点`;
+}
+
+function archiveRetiringPlayersAsGraduates(retiringPlayers, st, reasonTitle) {
+  const s = st || (typeof state !== 'undefined' ? state : null);
+  if (!s || !Array.isArray(retiringPlayers) || retiringPlayers.length === 0) return [];
+  if (!Array.isArray(s.graduates)) s.graduates = [];
+  const curWeek = typeof s.weekIndex === 'number' ? s.weekIndex : 0;
+  const gradYear = Math.floor(curWeek / 48) + 1;
+  const enrolledStart = Math.max(1, gradYear - 2);
+  const enrolledYears = enrolledStart === gradYear ? `${gradYear}年目` : `${enrolledStart}〜${gradYear}年目`;
+  const archived = [];
+
+  retiringPlayers.forEach(p => {
+    if (!p || typeof p !== 'object') return;
+    if (s.graduates.some(g => g && g.id === p.id && g.gradYear === gradYear)) return;
+    if (typeof recordPlayerGrowthSnapshot === 'function') {
+      recordPlayerGrowthSnapshot(p, curWeek);
+    }
+    const copy = JSON.parse(JSON.stringify(p));
+    if (typeof FaceSystem !== 'undefined' && FaceSystem.ensureFace) {
+      copy.face = cloneFaceObj(FaceSystem.ensureFace(copy));
+    }
+    ensurePlayerSubAndHands(copy);
+    ensurePlayerAffection(copy);
+    ensurePlayerAbilities(copy);
+    ensurePlayerMemoAndGrowth(copy);
+    copy.isGraduate = true;
+    copy.gradYear = gradYear;
+    copy.enrolledYears = enrolledYears;
+    copy.retiredWeekIndex = curWeek;
+    copy.retireReason = reasonTitle || '3年生退部';
+    copy.careerStatsSnapshot = (typeof collectPlayerCareerStats === 'function')
+      ? JSON.parse(JSON.stringify(collectPlayerCareerStats(p, s)))
+      : { isPit: p.role === 'pitcher', rows: [], totals: {} };
+    copy.draftProcessed = false;
+    copy.proApplicant = false;
+    copy.drafted = false;
+    copy.draftTeam = null;
+    copy.draftRound = null;
+    copy.careerConfirmed = false;
+    copy.career = null;
+    s.graduates.push(copy);
+    archived.push(copy);
+  });
+  return archived;
+}
+
+function resolveDraftForYear(yearNum, opts) {
+  const s = (opts && opts.state) || (typeof state !== 'undefined' ? state : null);
+  const silent = Boolean(opts && opts.silent);
+  if (!s || !Array.isArray(s.graduates)) return null;
+  if ((s.lastDraftYear || 0) >= yearNum) return null;
+
+  const targets = s.graduates.filter(g => g && g.gradYear === yearNum && !g.draftProcessed);
+  s.lastDraftYear = yearNum;
+  if (targets.length === 0) return null;
+
+  const applicants = [];
+  targets.forEach(g => {
+    const ovr = getPlayerOverall(g);
+    const perf = computeGraduatePerfScore(g, s);
+    const abCount = Object.keys(g.abilities || {}).length;
+    const persBonus = (g.personality === '熱血' || g.personality === 'クール') ? 1.5 : 0;
+    const proScore = ovr + perf * 0.45 + abCount * 2.5 + persBonus + (Math.random() * 6 - 3);
+    const wantsPro = (ovr >= 66) || (proScore >= 70) || (ovr >= 60 && perf >= 5 && Math.random() < 0.6);
+
+    g.draftProcessed = true;
+    g.proApplicant = wantsPro;
+    if (wantsPro) {
+      let draftProb = 0.18;
+      if (proScore >= 84) draftProb = 0.96;
+      else if (proScore >= 78) draftProb = 0.82;
+      else if (proScore >= 72) draftProb = 0.58;
+      else if (proScore >= 66) draftProb = 0.36;
+      const isDrafted = Math.random() < draftProb;
+      g.drafted = isDrafted;
+      if (isDrafted) {
+        g.draftTeam = PRO_DRAFT_TEAMS[Math.floor(Math.random() * PRO_DRAFT_TEAMS.length)];
+        if (proScore >= 85) g.draftRound = '1位';
+        else if (proScore >= 79) g.draftRound = '2位';
+        else if (proScore >= 74) g.draftRound = '3位';
+        else if (proScore >= 69) g.draftRound = '4位';
+        else g.draftRound = '育成1位';
+      } else {
+        g.draftTeam = null;
+        g.draftRound = null;
+      }
+      applicants.push({
+        id: g.id,
+        name: g.name,
+        pos: g.pos,
+        ovr,
+        rank: getRank(ovr),
+        drafted: g.drafted,
+        draftTeam: g.draftTeam,
+        draftRound: g.draftRound
+      });
+    } else {
+      g.drafted = false;
+      g.draftTeam = null;
+      g.draftRound = null;
+    }
+  });
+
+  const draftedList = applicants.filter(a => a.drafted);
+  if (draftedList.length > 0) {
+    addLog(`📣 【${yearNum}年目 ドラフト会議】${draftedList.map(a => `${a.name}（${a.draftTeam} ${a.draftRound}指名）`).join('・')}がプロ指名！！`, 'good');
+  } else if (applicants.length > 0) {
+    addLog(`📣 【${yearNum}年目 ドラフト会議】プロ志望${applicants.length}名は惜しくも指名漏れとなりました。`, 'event');
+  } else {
+    addLog(`📣 【${yearNum}年目 ドラフト会議】今年度のプロ志望届提出者はいませんでした。`, 'normal');
+  }
+
+  const report = { yearNum, applicants, totalGraduates: targets.length };
+  if (!silent) {
+    s.pendingDraftReport = report;
+  }
+  return report;
+}
+
+function determineGraduateCareer(g, st) {
+  if (g && g.drafted) {
+    const def = GRADUATE_CAREER_DEFS.pro;
+    const teamTxt = g.draftTeam || PRO_DRAFT_TEAMS[0];
+    const roundTxt = g.draftRound || '指名';
+    return {
+      id: def.id,
+      title: def.title,
+      icon: def.icon,
+      badgeClass: def.badgeClass,
+      detail: `${teamTxt}（ドラフト${roundTxt}指名）`,
+      gradQuote: def.gradQuote
+    };
+  }
+
+  const ovr = getPlayerOverall(g);
+  const aff = getPlayerAffection(g);
+  const pers = g.personality || '';
+  const speed = g.role === 'pitcher' ? (g.control || 50) : (g.speed || 50);
+  const defense = g.role === 'pitcher' ? (g.control || 50) : (g.defense || 50);
+  const stamina = g.role === 'pitcher' ? (g.stamina || 50) : ((g.power || 50) + (g.defense || 50)) / 2;
+  const abCount = Object.keys(g.abilities || {}).length;
+  const perf = computeGraduatePerfScore(g, st);
+
+  const weights = {
+    dancer: 8 + (g.role !== 'pitcher' && speed >= 64 ? (speed - 54) * 1.45 : 0) + (pers === 'お調子者' ? 12 : 0),
+    nurse: 8 + (aff >= 45 ? (aff - 35) * 0.7 : 0) + (pers === '真面目' ? 12 : 0),
+    nursery: 8 + (aff >= 45 ? (aff - 35) * 0.7 : 0) + (pers === 'お調子者' || pers === '真面目' ? 9 : 0),
+    trainer: 8 + (stamina >= 60 ? (stamina - 52) * 1.05 : 0) + (g.role === 'pitcher' ? 8 : 0) + (pers === '熱血' || pers === '真面目' ? 8 : 0),
+    singer: 6 + (aff >= 55 ? (aff - 45) * 0.45 : 0) + abCount * 5 + (pers === 'お調子者' || pers === 'クール' ? 9 : 0),
+    model: 6 + (speed >= 62 ? 8 : 0) + (ovr >= 64 ? 7 : 0) + (pers === 'クール' || pers === 'お調子者' ? 9 : 0),
+    university: 10 + (g.proApplicant ? 22 : 0) + (ovr >= 62 ? 9 : 0) + (perf >= 5 ? 6 : 0) + (pers === '真面目' || pers === 'クール' ? 8 : 0),
+    civil_servant: 9 + (defense >= 62 ? (defense - 54) * 0.9 : 0) + (pers === '真面目' || pers === 'クール' ? 10 : 0),
+    office: 12 + (pers === '真面目' || pers === '熱血' ? 6 : 0)
+  };
+
+  // 少しのランダム要素を加えて重み付き抽選
+  const entries = Object.keys(weights).map(key => ({
+    key,
+    w: Math.max(2, weights[key] + Math.random() * 14)
+  }));
+  const totalW = entries.reduce((sum, e) => sum + e.w, 0);
+  let r = Math.random() * totalW;
+  let pickedKey = 'office';
+  for (let i = 0; i < entries.length; i++) {
+    r -= entries[i].w;
+    if (r <= 0) {
+      pickedKey = entries[i].key;
+      break;
+    }
+  }
+  const def = GRADUATE_CAREER_DEFS[pickedKey] || GRADUATE_CAREER_DEFS.office;
+  return {
+    id: def.id,
+    title: def.title,
+    icon: def.icon,
+    badgeClass: def.badgeClass,
+    detail: def.defaultDetail,
+    gradQuote: def.gradQuote
+  };
+}
+
+function finalizeGraduationForYear(yearNum, opts) {
+  const s = (opts && opts.state) || (typeof state !== 'undefined' ? state : null);
+  const silent = Boolean(opts && opts.silent);
+  if (!s || !Array.isArray(s.graduates)) return null;
+  if ((s.lastGraduationYear || 0) >= yearNum) return null;
+
+  // ドラフト未処理なら先にサイレント確定
+  if ((s.lastDraftYear || 0) < yearNum) {
+    resolveDraftForYear(yearNum, { silent: true, state: s });
+  }
+
+  const targets = s.graduates.filter(g => g && g.gradYear === yearNum && !g.careerConfirmed);
+  s.lastGraduationYear = yearNum;
+  if (targets.length === 0) return null;
+
+  targets.forEach(g => {
+    g.career = determineGraduateCareer(g, s);
+    g.careerConfirmed = true;
+  });
+
+  const proCount = targets.filter(g => g.career && g.career.id === 'pro').length;
+  addLog(`🌸 【${yearNum}年目 卒業式】${targets.length}名の卒業生の進路が確定しました！${proCount > 0 ? `（プロ野球選手 ${proCount}名！）` : ''}`, 'good');
+
+  const ceremony = {
+    yearNum,
+    graduateIds: targets.map(g => g.id),
+    currentIndex: 0
+  };
+  if (!silent) {
+    s.pendingGraduationCeremony = ceremony;
+  }
+  return ceremony;
+}
+
+function getHomecomingSeasonInfo(weekIndex) {
+  if (typeof weekIndex !== 'number') return null;
+  const weekInYear = weekIndex % 48;
+  const yearNum = Math.floor(weekIndex / 48) + 1;
+  if (weekInYear >= 16 && weekInYear <= 19) {
+    return { key: `y${yearNum}_summer`, season: 'summer', title: '8月の帰省訪問', icon: '🌻', intro: '夏休みを利用して、卒業生がグラウンドに遊びに来てくれました！' };
+  }
+  if (weekInYear >= 34 && weekInYear <= 37) {
+    return { key: `y${yearNum}_newyear`, season: 'newyear', title: '年末年始の帰省訪問', icon: '🎍', intro: '年末年始の帰省に合わせて、卒業生が顔を見せに来てくれました！' };
+  }
+  if (weekInYear === 46 || weekInYear === 47 || weekInYear === 0) {
+    const springCycle = Math.floor((weekIndex + 2) / 48);
+    return { key: `spring_${springCycle}`, season: 'spring', title: '春休みの帰省訪問', icon: '🌸', intro: '春の訪れとともに、卒業生が母校のグラウンドを訪ねてくれました！' };
+  }
+  return null;
+}
+
+function maybeTriggerHomecomingEvent(weekIndex, st) {
+  const s = st || (typeof state !== 'undefined' ? state : null);
+  if (!s || !Array.isArray(s.graduates)) return null;
+  if (s.pendingHomecoming) return null;
+  const win = getHomecomingSeasonInfo(weekIndex);
+  if (!win) return null;
+  if (!Array.isArray(s.homecomingVisitedWindows)) s.homecomingVisitedWindows = [];
+  if (s.homecomingVisitedWindows.includes(win.key)) return null;
+
+  const eligible = s.graduates.filter(g => g && g.careerConfirmed && g.career);
+  if (eligible.length === 0) return null;
+  if (typeof s.lastHomecomingRollWeek === 'number' && s.lastHomecomingRollWeek === weekIndex) return null;
+  s.lastHomecomingRollWeek = weekIndex;
+
+  const avgAff = eligible.reduce((sum, g) => sum + getPlayerAffection(g), 0) / eligible.length;
+  const triggerProb = Math.min(0.75, 0.40 + (avgAff / 100) * 0.35);
+  if (Math.random() >= triggerProb) return null;
+
+  // 好感度が高い卒業生ほど遊びに来やすい重み付け
+  const weights = eligible.map(g => 10 + Math.pow(getPlayerAffection(g), 1.5));
+  const totalW = weights.reduce((a, b) => a + b, 0);
+  let r = Math.random() * totalW;
+  let picked = eligible[0];
+  for (let i = 0; i < eligible.length; i++) {
+    r -= weights[i];
+    if (r <= 0) {
+      picked = eligible[i];
+      break;
+    }
+  }
+
+  const def = GRADUATE_CAREER_DEFS[picked.career.id] || GRADUATE_CAREER_DEFS.office;
+  const quotes = Array.isArray(def.homecomingQuotes) && def.homecomingQuotes.length > 0
+    ? def.homecomingQuotes
+    : ['「監督、お久しぶりです！みんな元気そうで安心しました！」'];
+  const quote = quotes[Math.floor(Math.random() * quotes.length)];
+
+  s.homecomingVisitedWindows.push(win.key);
+  if (s.homecomingVisitedWindows.length > 36) s.homecomingVisitedWindows.shift();
+
+  const ev = {
+    graduateId: picked.id,
+    gradYear: picked.gradYear,
+    seasonKey: win.key,
+    season: win.season,
+    title: win.title,
+    icon: win.icon,
+    intro: win.intro,
+    quote
+  };
+  s.pendingHomecoming = ev;
+  addLog(`${win.icon} 【帰省】${picked.gradYear}年目卒業生の${picked.name}（${picked.career.title}）がグラウンドに遊びに来ました！`, 'good');
+  return ev;
+}
+
+function renderDraftOverlay() {
+  const ov = document.getElementById('draft-overlay');
+  if (!ov) return;
+  const rep = state && state.pendingDraftReport;
+  if (!rep || !titleScreenDismissed || !state.introDone || !state.schoolNameConfirmed || !state.advisorConfirmed || !state.homePref || state.pendingWeekReport || state.pendingNewYearReport || state.pendingRetireReport || state.pendingAdvisorWeekNotice) {
+    ov.classList.add('hidden');
+    return;
+  }
+  ov.classList.remove('hidden');
+  if (typeof scheduleBgmPreload === 'function') {
+    scheduleBgmPreload('graduation', 60);
+  }
+  const applicants = Array.isArray(rep.applicants) ? rep.applicants : [];
+  const draftedCount = applicants.filter(a => a.drafted).length;
+  const rowsHtml = applicants.length > 0
+    ? applicants.map(a => {
+        const g = (state.graduates || []).find(x => x.id === a.id && x.gradYear === rep.yearNum) || a;
+        const avatarHtml = g.face || g.hair ? renderAvatarSVG({ ...g, id: 0 }, 46) : '';
+        return `
+          <div class="draft-row ${a.drafted ? 'is-drafted' : 'is-missed'}">
+            ${avatarHtml}
+            <div class="draft-row-info">
+              <div class="draft-row-name">${escapeHtmlText(a.name)} <span class="draft-row-meta">${a.pos} / 総合${a.rank}${a.ovr}</span></div>
+              ${a.drafted
+                ? `<div class="draft-result-pill is-hit">🎉 ${escapeHtmlText(a.draftTeam)} ドラフト${escapeHtmlText(a.draftRound)}指名！</div>`
+                : `<div class="draft-result-pill is-miss">今回は指名漏れ…（卒業式で新たな道へ）</div>`}
+            </div>
+          </div>
+        `;
+      }).join('')
+    : `
+      <div class="draft-empty-box">
+        今年度のプロ志望届提出者はいませんでした。<br>
+        来月の卒業式で、3年生みんなの進路が発表されます。
+      </div>
+    `;
+
+  ov.innerHTML = `
+    <div class="week-report-card draft-card">
+      <div class="draft-banner">
+        <div class="draft-banner-sub">${escapeHtmlText(getMySchoolName(state))} ・ ${rep.yearNum}年目 2月</div>
+        <div class="draft-banner-main">⚾ プロ野球ドラフト会議</div>
+        ${applicants.length > 0 ? `<div class="draft-banner-count">プロ志望 ${applicants.length}名 ／ 指名獲得 ${draftedCount}名</div>` : ''}
+      </div>
+      <div class="draft-list-scroll">${rowsHtml}</div>
+      <button type="button" class="btn-3d-gold" id="btn-draft-close" style="width:100%; min-height:46px; font-size:15px;">確認して戻る</button>
+    </div>
+  `;
+  const closeBtn = document.getElementById('btn-draft-close');
+  if (closeBtn) {
+    closeBtn.addEventListener('click', () => runAfterTap(() => {
+      state.pendingDraftReport = null;
+      playSelectSE();
+      saveState();
+      renderAll();
+    }));
+  }
+}
+
+function renderGraduationOverlay() {
+  const ov = document.getElementById('graduation-overlay');
+  if (!ov) return;
+  if (!isGraduationCeremonyVisible()) {
+    ov.classList.add('hidden');
+    return;
+  }
+  const cer = state.pendingGraduationCeremony;
+  const ids = Array.isArray(cer.graduateIds) ? cer.graduateIds : [];
+  const grads = ids.map(id => (state.graduates || []).find(g => g.id === id && g.gradYear === cer.yearNum)).filter(Boolean);
+  if (grads.length === 0) {
+    state.pendingGraduationCeremony = null;
+    ov.classList.add('hidden');
+    return;
+  }
+  const idx = Math.max(0, Math.min(grads.length - 1, cer.currentIndex || 0));
+  cer.currentIndex = idx;
+  const g = grads[idx];
+  const isLast = idx >= grads.length - 1;
+  const ovr = getPlayerOverall(g);
+  const ovrR = getRank(ovr);
+  const career = g.career || GRADUATE_CAREER_DEFS.office;
+  const statsSummary = buildGraduateCareerStatsSummary(g, state);
+  const fullPos = POS_FULL_NAME[g.pos] || g.pos;
+
+  ov.classList.remove('hidden');
+  ov.innerHTML = `
+    <div class="grad-ceremony-screen">
+      <div class="grad-petals" aria-hidden="true">
+        <span class="grad-petal gp1"></span>
+        <span class="grad-petal gp2"></span>
+        <span class="grad-petal gp3"></span>
+        <span class="grad-petal gp4"></span>
+        <span class="grad-petal gp5"></span>
+      </div>
+      <div class="grad-ceremony-card">
+        <div class="grad-ceremony-head">
+          <div class="grad-ceremony-school">${escapeHtmlText(getMySchoolName(state))} ・ ${cer.yearNum}年目 3月</div>
+          <div class="grad-ceremony-title">🌸 卒業証書授与式 🌸</div>
+          <div class="grad-ceremony-progress">${idx + 1} / ${grads.length}人目</div>
+        </div>
+
+        <div class="grad-student-stage">
+          <div class="grad-avatar-halo">
+            ${renderAvatarSVG({ ...g, id: 0 }, 112)}
+          </div>
+          <div class="grad-student-name">${escapeHtmlText(g.name)}</div>
+          <div class="grad-student-meta">
+            <span>${fullPos}</span>
+            <span>総合 ${formatRankVal(ovrR, ovr)}</span>
+            <span>♥ 好感度 ${getPlayerAffection(g)}</span>
+          </div>
+          <div class="grad-student-stats">${escapeHtmlText(statsSummary)}</div>
+        </div>
+
+        <div class="grad-career-reveal ${career.badgeClass || ''}">
+          <div class="grad-career-label">確定した進路</div>
+          <div class="grad-career-main">
+            <span class="grad-career-icon" aria-hidden="true">${career.icon || '🎓'}</span>
+            <span class="grad-career-title">${escapeHtmlText(career.title)}</span>
+          </div>
+          <div class="grad-career-detail">${escapeHtmlText(career.detail || '')}</div>
+        </div>
+
+        <div class="grad-quote-box">${escapeHtmlText(career.gradQuote || '「3年間、本当にありがとうございました！」')}</div>
+
+        <button type="button" class="btn-3d-primary grad-next-btn" id="btn-grad-next">
+          ${isLast ? '🌸 卒業式を終える' : `次の卒業生へ（${idx + 2}/${grads.length}）→`}
+        </button>
+      </div>
+    </div>
+  `;
+
+  const nextBtn = document.getElementById('btn-grad-next');
+  if (nextBtn) {
+    nextBtn.addEventListener('click', () => runAfterTap(() => {
+      playSelectSE();
+      if (!isLast) {
+        state.pendingGraduationCeremony.currentIndex = idx + 1;
+        saveState();
+        renderGraduationOverlay();
+      } else {
+        state.pendingGraduationCeremony = null;
+        saveState();
+        renderAll();
+      }
+    }));
+  }
+}
+
+function renderHomecomingOverlay() {
+  const ov = document.getElementById('homecoming-overlay');
+  if (!ov) return;
+  const ev = state && state.pendingHomecoming;
+  if (!ev || !titleScreenDismissed || !state.introDone || !state.schoolNameConfirmed || !state.advisorConfirmed || !state.homePref || state.pendingWeekReport || state.pendingNewYearReport || state.pendingRetireReport || state.pendingAdvisorWeekNotice || state.pendingDraftReport || state.pendingGraduationCeremony || state.pendingSeasonalEvent) {
+    ov.classList.add('hidden');
+    return;
+  }
+  const g = (state.graduates || []).find(x => x.id === ev.graduateId && x.gradYear === ev.gradYear)
+    || (state.graduates || []).find(x => x.id === ev.graduateId);
+  if (!g) {
+    state.pendingHomecoming = null;
+    ov.classList.add('hidden');
+    return;
+  }
+  const career = g.career || GRADUATE_CAREER_DEFS.office;
+  const fullPos = POS_FULL_NAME[g.pos] || g.pos;
+  ov.classList.remove('hidden');
+  ov.innerHTML = `
+    <div class="week-report-card homecoming-card is-${ev.season || 'summer'}">
+      <div class="homecoming-banner">
+        <div class="homecoming-banner-sub">${escapeHtmlText(getMySchoolName(state))} ・ 卒業生が訪問！</div>
+        <div class="homecoming-banner-main">${ev.icon || '🌸'} ${escapeHtmlText(ev.title || '帰省訪問')}</div>
+      </div>
+      <div class="homecoming-intro">${escapeHtmlText(ev.intro || '')}</div>
+      <div class="homecoming-profile">
+        <div class="homecoming-av-wrap">${renderAvatarSVG({ ...g, id: 0 }, 92)}</div>
+        <div class="homecoming-name">${escapeHtmlText(g.name)}</div>
+        <div class="homecoming-meta">${g.gradYear}年目卒業生 ／ 元${fullPos} ／ ♥好感度 ${getPlayerAffection(g)}</div>
+        <div class="homecoming-career-pill ${career.badgeClass || ''}">
+          <span>${career.icon || '🎓'}</span>
+          <span>進路：${escapeHtmlText(career.title)}</span>
+        </div>
+        ${career.detail ? `<div class="homecoming-career-sub">${escapeHtmlText(career.detail)}</div>` : ''}
+      </div>
+      <div class="homecoming-quote-box">${escapeHtmlText(ev.quote || '「監督、お久しぶりです！」')}</div>
+      <button type="button" class="btn-3d-primary" id="btn-homecoming-ok" style="width:100%; min-height:46px; font-size:14px;">また遊びにおいで！（閉じる）</button>
+    </div>
+  `;
+  const okBtn = document.getElementById('btn-homecoming-ok');
+  if (okBtn) {
+    okBtn.addEventListener('click', () => runAfterTap(() => {
+      state.pendingHomecoming = null;
+      playSelectSE();
+      saveState();
+      renderAll();
+    }));
+  }
+}
+
 

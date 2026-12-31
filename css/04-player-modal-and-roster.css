@@ -912,7 +912,9 @@
   margin-left: auto;
 }
 #interactive-panel .sec-title > .mini-btn,
+#interactive-panel .sec-title > .btn-back,
 #match-lineup-card .sec-title > .mini-btn,
+#match-lineup-card .sec-title > .btn-back,
 #btn-lineup-back {
   flex-shrink: 0;
   margin-left: auto;
@@ -921,6 +923,21 @@
 #match-lineup-card .sec-title-actions #btn-lineup-back {
   margin-left: var(--space-0);
 }
+.btn-back {
+  min-height: var(--target-min);
+  min-width: 76px;
+  padding: var(--space-2) var(--space-4);
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 58%, #1e40af 100%);
+  color: #ffffff;
+  border: 2px solid rgba(255, 255, 255, 0.88);
+  box-shadow:
+    0 4px 0 #1e3a8a,
+    0 6px 12px rgba(29, 78, 216, 0.28),
+    inset 0 2px 0 rgba(255, 255, 255, 0.42);
+}
 #match-lineup-card #btn-auto-lineup {
   padding: var(--space-1) var(--space-2);
   font-size: var(--text-caption);
@@ -928,4 +945,123 @@
   flex-shrink: 0;
 }
 
-
+/* === Ver1.8.6 卒業生名簿 & 進路表示 === */
+.roster-mode-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+.roster-mode-btn {
+  min-height: var(--target-min);
+  padding: var(--space-2) var(--space-2);
+  border-radius: var(--radius-md);
+  border: 2px solid #cbd8ec;
+  background: linear-gradient(180deg, #ffffff 0%, #eff5ff 100%);
+  color: var(--navy);
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #b8c9e4;
+}
+.roster-mode-btn.active {
+  background: linear-gradient(180deg, #ff70a6 0%, var(--crimson) 100%);
+  color: #ffffff;
+  border-color: var(--gold-light);
+  box-shadow: 0 3px 0 var(--crimson-edge), 0 4px 10px rgba(217, 28, 92, 0.25);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+.grad-roster-card {
+  border-left: 4px solid #f472b6;
+  cursor: pointer;
+}
+.grad-pos-col {
+  background: linear-gradient(180deg, #7c2d6b 0%, #4c1d4c 100%);
+  color: #fff;
+}
+.grad-career-row {
+  margin: var(--space-1) 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.grad-career-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--text-caption);
+  font-weight: 900;
+  padding: 2px 10px;
+  border-radius: var(--radius-full);
+  border: 1.5px solid #cbd5e1;
+  background: #f8fafc;
+  color: var(--navy);
+}
+.grad-career-chip.career-pro {
+  background: linear-gradient(180deg, #fef3c7 0%, #fde68a 100%);
+  border-color: #d97706;
+  color: #78350f;
+}
+.grad-career-chip.career-care {
+  background: #fce7f3;
+  border-color: #f472b6;
+  color: #9d174d;
+}
+.grad-career-chip.career-stage {
+  background: #f3e8ff;
+  border-color: #c084fc;
+  color: #6b21a8;
+}
+.grad-career-chip.career-sports {
+  background: #dcfce7;
+  border-color: #4ade80;
+  color: #166534;
+}
+.grad-career-chip.career-study {
+  background: #dbeafe;
+  border-color: #60a5fa;
+  color: #1e40af;
+}
+.grad-career-chip.career-solid {
+  background: #e2e8f0;
+  border-color: #94a3b8;
+  color: #1e293b;
+}
+.grad-career-chip.career-pending {
+  background: #fffbeb;
+  border-color: #fbbf24;
+  color: #92400e;
+}
+.pmodal-grad-tag {
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--text-caption);
+  font-weight: 900;
+  color: #4a2100;
+  background: linear-gradient(180deg, #ffe9a8 0%, #f5b942 100%);
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+}
+.pmodal-grad-career-box {
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.16);
+  border: 1.5px solid rgba(255, 232, 163, 0.65);
+  color: #ffffff;
+}
+.pmodal-grad-career-box.career-pro {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.42) 0%, rgba(180, 83, 9, 0.48) 100%);
+  border-color: #fde047;
+}
+.pmodal-grad-career-title {
+  font-size: 13px;
+  font-weight: 900;
+  color: #fef3c7;
+}
+.pmodal-grad-career-detail {
+  font-size: var(--text-caption);
+  font-weight: 700;
+  color: #f1f5f9;
+  margin-top: 2px;
+}

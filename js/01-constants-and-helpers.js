@@ -92,11 +92,12 @@ function calcScoutAffinityGain(candidate) {
   return Math.max(5, Math.min(55, raw));
 }
 
-function getScoutTegotae(affGain) {
-  if (affGain >= 40) return '手応え抜群！！';
-  if (affGain >= 25) return 'まずまずの手応え！';
-  if (affGain >= 12) return 'もう一押し…';
-  return '格上の選手だ…なかなか振り向いてくれない';
+function getScoutTegotae(affGain, committed) {
+  if (committed) return '内定獲得！「熱心な誘いに心を打たれました！」';
+  if (affGain >= 40) return 'かなりの好感触！あと少しで心をつかめそうだ！';
+  if (affGain >= 25) return 'まずまずの反応、、、';
+  if (affGain >= 12) return '少し興味を持ってくれたようだ、、、';
+  return '手応えはあまりない、、、';
 }
 
 function getPrefRegionIndex(pref) {
@@ -371,11 +372,11 @@ function ensurePlayerSubAndHands(p) {
 }
 
 const CONDITION_LEVELS = [
-  { id: 0, label: '絶不調', arrow: '⬇', color: '#a855f7', mult: 0.90 },
-  { id: 1, label: '不調',   arrow: '↘', color: '#3b82f6', mult: 0.95 },
-  { id: 2, label: '普通',   arrow: '➡', color: '#eab308', mult: 1.00 },
-  { id: 3, label: '好調',   arrow: '↗', color: '#f97316', mult: 1.05 },
-  { id: 4, label: '絶好調', arrow: '⬆', color: '#ef4444', mult: 1.10 }
+  { id: 0, label: '絶不調', arrow: '⬇', color: '#7c3aed', bg: '#6d28d9', border: '#c4b5fd', textColor: '#ffffff', mult: 0.90 },
+  { id: 1, label: '不調',   arrow: '↘', color: '#3b82f6', bg: '#2563eb', border: '#93c5fd', textColor: '#ffffff', mult: 0.95 },
+  { id: 2, label: '普通',   arrow: '➡', color: '#eab308', bg: '#facc15', border: '#fde047', textColor: '#422006', mult: 1.00 },
+  { id: 3, label: '好調',   arrow: '↗', color: '#f97316', bg: '#ea580c', border: '#fdba74', textColor: '#ffffff', mult: 1.05 },
+  { id: 4, label: '絶好調', arrow: '⬆', color: '#ff2d78', bg: '#e11d48', border: '#fda4af', textColor: '#ffffff', mult: 1.10 }
 ];
 const DEFAULT_CONDITION = 2;
 
@@ -393,10 +394,58 @@ function getConditionMult(p) {
   return getConditionInfo(p).mult;
 }
 
+function renderConditionFaceSVG(level, size) {
+  const lv = (typeof level === 'number' && level >= 0 && level <= 4) ? Math.floor(level) : DEFAULT_CONDITION;
+  const s = size || 18;
+  if (lv === 4) {
+    // 絶好調：ピンク・満面の笑み＆キラキラ
+    return `<svg class="cond-face-svg" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#ff2d78" stroke="#ffffff" stroke-width="1.6"/><path d="M6.8 10.6 Q8.5 8.1 10.2 10.6" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/><path d="M13.8 10.6 Q15.5 8.1 17.2 10.6" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/><circle cx="6.6" cy="13.2" r="1.4" fill="#ffb3ce" opacity="0.85"/><circle cx="17.4" cy="13.2" r="1.4" fill="#ffb3ce" opacity="0.85"/><path d="M7.6 13.6 Q12 19.2 16.4 13.6 Z" fill="#ffffff"/><path d="M19.5 2.5 L20.3 4.4 L22.2 5.2 L20.3 6 L19.5 7.9 L18.7 6 L16.8 5.2 L18.7 4.4 Z" fill="#ffe066"/></svg>`;
+  }
+  if (lv === 3) {
+    // 好調：オレンジ・明るい笑顔
+    return `<svg class="cond-face-svg" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#f97316" stroke="#ffffff" stroke-width="1.6"/><circle cx="8.7" cy="9.8" r="1.5" fill="#ffffff"/><circle cx="15.3" cy="9.8" r="1.5" fill="#ffffff"/><path d="M7.8 13.8 Q12 17.6 16.2 13.8" fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round"/></svg>`;
+  }
+  if (lv === 2) {
+    // 普通：イエロー・落ち着いた普通顔
+    return `<svg class="cond-face-svg" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#facc15" stroke="#ffffff" stroke-width="1.6"/><circle cx="8.8" cy="10" r="1.45" fill="#422006"/><circle cx="15.2" cy="10" r="1.45" fill="#422006"/><line x1="8.4" y1="15.2" x2="15.6" y2="15.2" stroke="#422006" stroke-width="2.1" stroke-linecap="round"/></svg>`;
+  }
+  if (lv === 1) {
+    // 不調：ブルー・しょんぼり顔
+    return `<svg class="cond-face-svg" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#2563eb" stroke="#ffffff" stroke-width="1.6"/><path d="M6.8 8.7 L10.2 9.8" stroke="#dbeafe" stroke-width="1.5" stroke-linecap="round"/><path d="M17.2 8.7 L13.8 9.8" stroke="#dbeafe" stroke-width="1.5" stroke-linecap="round"/><circle cx="8.8" cy="11.2" r="1.35" fill="#ffffff"/><circle cx="15.2" cy="11.2" r="1.35" fill="#ffffff"/><path d="M8.2 16.5 Q12 13.8 15.8 16.5" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/></svg>`;
+  }
+  // 絶不調：パープル・がっくり＋冷や汗
+  return `<svg class="cond-face-svg" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#6d28d9" stroke="#ffffff" stroke-width="1.6"/><path d="M7 9.4 L10.2 11 L7 12.4" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M17 9.4 L13.8 11 L17 12.4" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.6 16.8 Q9.8 14.8 12 16.4 Q14.2 18 16.4 15.8" fill="none" stroke="#ffffff" stroke-width="1.9" stroke-linecap="round"/><path d="M19.3 4.2 C19.3 4.2 21.3 6.8 21.3 8.1 A2 2 0 1 1 17.3 8.1 C17.3 6.8 19.3 4.2 19.3 4.2 Z" fill="#7dd3fc"/></svg>`;
+}
+
+function renderConditionBadgeHTML(pOrLevel, opts) {
+  const o = opts || {};
+  let lv = DEFAULT_CONDITION;
+  if (typeof pOrLevel === 'number') {
+    lv = Math.max(0, Math.min(4, Math.floor(pOrLevel)));
+  } else if (pOrLevel && typeof pOrLevel.condition === 'number') {
+    lv = getPlayerCondition(pOrLevel);
+  } else {
+    return '';
+  }
+  const info = CONDITION_LEVELS[lv] || CONDITION_LEVELS[DEFAULT_CONDITION];
+  const cls = `cond-pill cond-lv-${lv}${o.compact ? ' is-compact' : ''}${o.large ? ' is-large' : ''}`;
+  const iconSize = o.large ? 22 : (o.compact ? 16 : 18);
+  return `<span class="${cls}" title="調子：${info.label}">${renderConditionFaceSVG(lv, iconSize)}<span class="cond-pill-txt">${info.label}</span></span>`;
+}
+
 function renderConditionArrowHTML(p) {
   if (!p || typeof p.condition !== 'number') return '';
-  const info = getConditionInfo(p);
-  return `<span class="cond-arrow" style="color:${info.color};" title="調子：${info.label}">${info.arrow}</span>`;
+  return renderConditionBadgeHTML(p, { compact: true });
+}
+
+// 選手登場時の初期調子ランダム分布（絶不調10%／不調24%／普通32%／好調24%／絶好調10%）
+function rollInitialCondition() {
+  const r = Math.random();
+  if (r < 0.10) return 0; // 絶不調 約10%
+  if (r < 0.34) return 1; // 不調   約24%
+  if (r < 0.66) return 2; // 普通   約32%
+  if (r < 0.90) return 3; // 好調   約24%
+  return 4;               // 絶好調 約10%
 }
 
 function rollNextCondition(cur) {

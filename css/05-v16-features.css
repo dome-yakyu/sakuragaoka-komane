@@ -923,3 +923,132 @@
   }
 }
 
+/* ==========================================================================
+   Ver1.8.2 School Rank Promotion / Demotion & Retroactive Notice Cards
+   ========================================================================== */
+.ny-rank-card {
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  margin-bottom: var(--space-3);
+  text-align: center;
+  border: 2px solid #E8B84B;
+}
+
+.ny-rank-card.is-up {
+  background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 58%, #fde68a 100%);
+  border-color: #E8B84B;
+  box-shadow: 0 4px 12px rgba(180, 120, 16, 0.22);
+}
+
+.ny-rank-card.is-down {
+  background: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 100%);
+  border-color: #64748b;
+  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.14);
+}
+
+.ny-rank-head {
+  font-size: 14px;
+  font-weight: var(--weight-heavy);
+  line-height: 1.35;
+  margin-bottom: var(--space-2);
+}
+
+.ny-rank-card.is-up .ny-rank-head {
+  color: #9a3412;
+}
+
+.ny-rank-card.is-down .ny-rank-head {
+  color: #334155;
+}
+
+.ny-rank-transition {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.ny-rank-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-full);
+  font-size: 13px;
+  font-weight: var(--weight-heavy);
+  line-height: 1.2;
+}
+
+.ny-rank-pill.is-prev {
+  background: rgba(11, 42, 74, 0.12);
+  color: var(--navy);
+  border: 1px solid rgba(11, 42, 74, 0.24);
+}
+
+.ny-rank-card.is-up .ny-rank-pill.is-next {
+  background: linear-gradient(180deg, #ff6fa3 0%, #d91c5c 100%);
+  color: #FFFFFF;
+  border: 1.5px solid #FFE9A8;
+  box-shadow: 0 2px 6px rgba(179, 18, 74, 0.3);
+}
+
+.ny-rank-card.is-down .ny-rank-pill.is-next {
+  background: linear-gradient(180deg, #475569 0%, #334155 100%);
+  color: #FFFFFF;
+  border: 1px solid #94a3b8;
+}
+
+.ny-rank-arrow {
+  font-size: 15px;
+  font-weight: var(--weight-heavy);
+  color: var(--navy);
+}
+
+.ny-rank-reason {
+  font-size: var(--text-caption);
+  font-weight: var(--weight-bold);
+  color: var(--navy);
+  line-height: 1.45;
+  margin-bottom: var(--space-2);
+}
+
+.ny-rank-perks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-1);
+}
+
+.ny-rank-perk-pill {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.88);
+  color: var(--navy);
+  border: 1px solid rgba(11, 42, 74, 0.16);
+  border-radius: var(--radius-full);
+  padding: var(--space-0) var(--space-2);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-bold);
+  line-height: 1.6;
+}
+
+.rank-retro-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  text-align: left;
+  margin-bottom: var(--space-3);
+}
+
+.rank-retro-step-row {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-caption);
+  color: var(--navy);
+  line-height: 1.45;
+}
+
+

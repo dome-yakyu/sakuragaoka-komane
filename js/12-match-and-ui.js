@@ -102,6 +102,10 @@ function launchMatchFromLineup() {
     oppScores: [null, null, null, null, null, null, null],
     myTotal: 0,
     oppTotal: 0,
+    myHits: 0,
+    oppHits: 0,
+    myErrors: 0,
+    oppErrors: 0,
     denrei: null,
     lastResult: null,
     matchGrowths: [],
@@ -129,6 +133,10 @@ function switchHalfInning(m) {
   m.denreiUsedThisHalf = false;
   const isTourn = isTournamentMatch(m);
   if (m.isTop) {
+    if (m.inning >= 7 && m.oppTotal > m.myTotal) {
+      finishMatch();
+      return;
+    }
     m.isTop = false;
     while (m.oppScores.length < m.inning) m.oppScores.push(null);
     if (m.oppScores[m.inning - 1] === null) m.oppScores[m.inning - 1] = 0;
@@ -239,8 +247,7 @@ function stepMatchPlay(options) {
   m.bases = normalizeMatchBases(m.bases);
 
   const inScoringPos = Boolean(m.bases[1] || m.bases[2]);
-  const lateGame = m.inning >= 6 && Math.abs(m.myTotal - m.oppTotal) <= 2;
-  if (!skipMode && !m.denreiUsedThisHalf && (inScoringPos || lateGame) && Math.random() < 0.65) {
+  if (!skipMode && !m.denreiUsedThisHalf && inScoringPos && Math.random() < 0.65) {
     m.denreiUsedThisHalf = true;
     stopMatchTimer();
     if (m.isTop) {
@@ -590,23 +597,78 @@ function finishMatch() {
   m.lastPlayText = `試合終了！${mySchool} ${m.myTotal} - ${m.oppTotal} ${oppLabel}（${win ? '勝利！' : (draw ? '引き分け' : '惜敗')}）`;
   m.logs.unshift(`試合終了！${mySchool} vs ${oppLabel} ${res}`);
 
-  // 出場選手中心に少し成長
+  // 出場選手中心に少し成長（内部計算式は変更せず、表示用の整数アップも別途集計）
   const participantIds = new Set([state.starterId, ...(state.lineup || [])]);
   const matchGrowths = [];
   const matchGrowthRaw = [];
+  const intGrowthMap = {};
+  const ensureIntEntry = (p) => {
+    if (!intGrowthMap[p.id]) {
+      intGrowthMap[p.id] = {
+        playerId: p.id,
+        name: p.name,
+        grade: p.grade,
+        pos: p.pos,
+        role: p.role,
+        statUps: [],
+        abilities: [],
+        awakened: false
+      };
+    }
+    return intGrowthMap[p.id];
+  };
+  const recordIntStatUp = (p, key, label, res) => {
+    if (!res) return;
+    if (key === 'breakingVal') {
+      const bCntBefore = Math.floor(res.before / 10);
+      const bCntAfter = Math.floor(res.after / 10);
+      if (bCntAfter > bCntBefore || (Array.isArray(res.learned) && res.learned.length > 0)) {
+        const entry = ensureIntEntry(p);
+        entry.statUps.push({
+          key,
+          label,
+          beforeInt: bCntBefore,
+          afterInt: bCntAfter,
+          intGain: Math.max(1, bCntAfter - bCntBefore),
+          beforeRank: getPitchRank({ breakingVal: res.before }),
+          afterRank: getPitchRank({ breakingVal: res.after }),
+          unit: '球種',
+          learned: Array.isArray(res.learned) ? [...res.learned] : []
+        });
+      }
+      return;
+    }
+    const beforeInt = Math.floor(res.before);
+    const afterInt = Math.floor(res.after);
+    if (afterInt > beforeInt) {
+      const entry = ensureIntEntry(p);
+      entry.statUps.push({
+        key,
+        label,
+        beforeInt,
+        afterInt,
+        intGain: afterInt - beforeInt,
+        beforeRank: getRank(res.before),
+        afterRank: getRank(res.after),
+        unit: '',
+        learned: []
+      });
+    }
+  };
+
   state.players.forEach(p => {
     if (!participantIds.has(p.id)) return;
     const changes = [];
     const condMult = getConditionMult(p);
     const d = () => Math.round((0.2 + Math.random() * 0.3) * condMult * 10) / 10;
     if (p.role === 'pitcher') {
-      const d1 = d(); addStatFloat(p, 'velocity', d1); changes.push(`球速+${d1.toFixed(1)}`); matchGrowthRaw.push({ playerId: p.id, label: '球速', delta: d1 });
-      const d2 = d(); addStatFloat(p, 'control', d2); changes.push(`制球+${d2.toFixed(1)}`); matchGrowthRaw.push({ playerId: p.id, label: '制球', delta: d2 });
-      const d3 = d(); const r3 = addStatFloat(p, 'breakingVal', d3); changes.push(`変化球+${d3.toFixed(1)}${r3.learned.length ? `(新:${r3.learned.join(',')})` : ''}`); matchGrowthRaw.push({ playerId: p.id, label: '変化球', delta: d3, learned: r3.learned });
+      const d1 = d(); const r1 = addStatFloat(p, 'velocity', d1); changes.push(`球速+${d1.toFixed(1)}`); matchGrowthRaw.push({ playerId: p.id, label: '球速', delta: d1 }); recordIntStatUp(p, 'velocity', '球速', r1);
+      const d2 = d(); const r2 = addStatFloat(p, 'control', d2); changes.push(`制球+${d2.toFixed(1)}`); matchGrowthRaw.push({ playerId: p.id, label: '制球', delta: d2 }); recordIntStatUp(p, 'control', '制球', r2);
+      const d3 = d(); const r3 = addStatFloat(p, 'breakingVal', d3); changes.push(`変化球+${d3.toFixed(1)}${r3.learned.length ? `(新:${r3.learned.join(',')})` : ''}`); matchGrowthRaw.push({ playerId: p.id, label: '変化球', delta: d3, learned: r3.learned }); recordIntStatUp(p, 'breakingVal', '変化球', r3);
     } else {
       const keys = [['meet', 'ミート'], ['power', 'パワー'], ['speed', '走力'], ['defense', '守備']];
       const pick = keys[Math.floor(Math.random() * keys.length)];
-      const d1 = d(); addStatFloat(p, pick[0], d1); changes.push(`${pick[1]}+${d1.toFixed(1)}`); matchGrowthRaw.push({ playerId: p.id, label: pick[1], delta: d1 });
+      const d1 = d(); const r1 = addStatFloat(p, pick[0], d1); changes.push(`${pick[1]}+${d1.toFixed(1)}`); matchGrowthRaw.push({ playerId: p.id, label: pick[1], delta: d1 }); recordIntStatUp(p, pick[0], pick[1], r1);
     }
     if (changes.length > 0) matchGrowths.push({ name: p.name, changes });
   });
@@ -617,6 +679,7 @@ function finishMatch() {
   m.retirementReason = null;
   let prefWonChampionship = false;
   let natWonChampionship = false;
+  let tournamentOutcomeNote = '';
   if (isBracketTournamentId(m.eventId)) {
     const curYear = Math.floor((state.weekIndex || 0) / 48) + 1;
     const tState = getBracketTournamentState(m.eventId, state, curYear);
@@ -630,10 +693,20 @@ function finishMatch() {
         tState.completedWeekIndex = state.weekIndex;
         if (isPrefTournamentId(m.eventId)) {
           prefWonChampionship = true;
-          if (m.eventId === 'summer_pref') flags.summerPrefWon = true;
-          if (m.eventId === 'autumn_pref') flags.autumnPrefWon = true;
+          if (m.eventId === 'summer_pref') {
+            flags.summerPrefWon = true;
+            tournamentOutcomeNote = '🏆 夏季県大会優勝！夏の全国大会への出場が決定しました！';
+          } else if (m.eventId === 'autumn_pref') {
+            flags.autumnPrefWon = true;
+            tournamentOutcomeNote = '🏆 秋季県大会優勝！翌春の全国大会への出場が決定しました！';
+          } else {
+            tournamentOutcomeNote = '🏆 春季県大会優勝！見事、県の頂点に立ちました！';
+          }
         } else {
           natWonChampionship = true;
+          tournamentOutcomeNote = m.eventId === 'koshien'
+            ? '🏆 夏の全国大会優勝！！悲願の全国制覇を達成しました！'
+            : '🏆 春の全国大会優勝！！見事、全国の頂点に輝きました！';
           if (m.eventId === 'koshien' && state.players.some(p => p.grade === 3)) {
             m.triggersRetirement = true;
             m.retirementReason = '夏の全国大会優勝';
@@ -642,10 +715,13 @@ function finishMatch() {
       } else {
         tState.status = 'active';
         tState.nextRound = roundPlayed + 1;
+        const nextRoundLbl = getTournamentRoundLabel(m.eventId, roundPlayed + 1);
+        tournamentOutcomeNote = `勝利で勝ち上がり！次は${nextRoundLbl}に挑みます。`;
       }
     } else {
       tState.status = 'eliminated';
       tState.completedWeekIndex = state.weekIndex;
+      tournamentOutcomeNote = '今大会はここで敗退となりました。悔しさを糧に次へ進みましょう。';
       // 敗退後は他校の残り回戦を最後まで確定させる
       resolveAllRemainingCpuRounds(tState, roundPlayed + 1, state);
       if (m.eventId === 'summer_pref') {
@@ -663,6 +739,18 @@ function finishMatch() {
         }
       }
     }
+  } else if (m.eventId === 'invite') {
+    tournamentOutcomeNote = win
+      ? '春の招待試合で見事勝利！シーズン開幕に向けて弾みがつきました。'
+      : draw
+        ? '春の招待試合は熱戦の末に引き分け。手応えを次戦へ活かしましょう。'
+        : '春の招待試合は惜敗。大会本番までにチームを鍛え上げましょう。';
+  } else {
+    tournamentOutcomeNote = win
+      ? '練習試合で勝利！実戦を通じてチームの連携が高まりました。'
+      : draw
+        ? '練習試合は引き分け。実戦の課題を次の練習に活かしましょう。'
+        : '練習試合は惜敗。見つかった課題を次の指導で克服しましょう。';
   }
 
   // 年間成績・大会履歴へ反映
@@ -674,18 +762,80 @@ function finishMatch() {
   m.specialAwakenings = spRewards.awakenings || [];
   m.specialAbilityGains.forEach(ab => {
     matchGrowths.unshift({ name: ab.playerName, changes: [`🌟${ab.label}`] });
+    const tp = state.players.find(x => x.id === ab.playerId) || state.players.find(x => x.name === ab.playerName);
+    if (tp) {
+      const entry = ensureIntEntry(tp);
+      entry.abilities.push({ label: ab.label, newTier: ab.newTier || 1, newName: ab.newName || ab.label });
+    }
   });
   m.specialAwakenings.forEach(awk => {
     matchGrowths.unshift({ name: awk.name, changes: [`✨覚醒！(${awk.summaryText})`] });
+    const tp = state.players.find(x => x.id === awk.playerId);
+    const entry = tp ? ensureIntEntry(tp) : null;
+    if (entry) entry.awakened = true;
     (awk.statUps || []).forEach(su => {
       matchGrowthRaw.push({ playerId: awk.playerId, label: su.label, delta: su.delta, learned: su.learned });
+      if (entry) {
+        if (su.key === 'breakingVal') {
+          const bBefore = Math.floor((su.before || 0) / 10);
+          const bAfter = Math.floor((su.after || 0) / 10);
+          if (bAfter > bBefore || (Array.isArray(su.learned) && su.learned.length > 0)) {
+            entry.statUps.push({
+              key: su.key,
+              label: su.label,
+              beforeInt: bBefore,
+              afterInt: bAfter,
+              intGain: Math.max(1, bAfter - bBefore),
+              beforeRank: getPitchRank({ breakingVal: su.before }),
+              afterRank: getPitchRank({ breakingVal: su.after }),
+              unit: '球種',
+              learned: Array.isArray(su.learned) ? [...su.learned] : []
+            });
+          }
+        } else if ((su.after || 0) > (su.before || 0)) {
+          const existing = entry.statUps.find(x => x.key === su.key);
+          if (existing) {
+            existing.afterInt = su.after;
+            existing.intGain = existing.afterInt - existing.beforeInt;
+            existing.afterRank = getRank(su.after);
+          } else {
+            entry.statUps.push({
+              key: su.key,
+              label: su.label,
+              beforeInt: su.before,
+              afterInt: su.after,
+              intGain: su.after - su.before,
+              beforeRank: getRank(su.before),
+              afterRank: getRank(su.after),
+              unit: '',
+              learned: []
+            });
+          }
+        }
+      }
     });
   });
 
+  // 試合後能力変化一覧（出場順：先発投手 → スタメン1〜9番 → その他、整数アップ・特能・覚醒のみ）
+  const orderedIds = [state.starterId, ...(state.lineup || [])];
+  const matchIntGrowths = Object.values(intGrowthMap)
+    .filter(g => g.statUps.length > 0 || g.abilities.length > 0 || g.awakened)
+    .sort((a, b) => {
+      const ia = orderedIds.indexOf(a.playerId);
+      const ib = orderedIds.indexOf(b.playerId);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    });
+
   m.matchGrowths = matchGrowths;
   m.matchGrowthRaw = matchGrowthRaw;
+  m.matchIntGrowths = matchIntGrowths;
+  m.postMatchStep = 'summary';
+  m.tournamentOutcomeNote = tournamentOutcomeNote;
 
   if (!m.silentAutoSim) {
+    if (m.eventId === 'invite') {
+      state.fixedTournamentDoneWeek = state.weekIndex;
+    }
     const extraTags = [];
     if (m.specialAbilityGains.length > 0) {
       extraTags.push(`特能:${m.specialAbilityGains.map(a => `${a.playerName}[${a.newName}]`).join('・')}`);
@@ -734,6 +884,9 @@ function formatRankVal(r, val) {
 
 function renderPreMatchLineup() {
   const pm = state.preMatch;
+  if (typeof scheduleBgmPreload === 'function') {
+    scheduleBgmPreload('match', 60);
+  }
   ensureValidLineup();
   const defAvg = Math.round(getMyTeamDefenseAvg());
   const defRank = getRank(defAvg);
@@ -806,6 +959,11 @@ function renderPreMatchLineup() {
     document.getElementById('starter-face-wrap').innerHTML = renderAvatarSVG(starter, 42);
     const sCondEl = document.getElementById('starter-cond-arrow');
     if (sCondEl) sCondEl.innerHTML = renderConditionArrowHTML(starter);
+    const sOvrEl = document.getElementById('starter-ovr-badge');
+    if (sOvrEl) {
+      const sOvr = getPlayerOverall(starter);
+      sOvrEl.innerHTML = `総合 ${formatRankVal(getRank(sOvr), sOvr)}`;
+    }
     const vR = getRank(starter.velocity);
     const cR = getRank(starter.control);
     const bR = getPitchRank(starter);
@@ -835,6 +993,8 @@ function renderPreMatchLineup() {
         : '';
       posBtnInner = `<span class="lineup-vcol-pos">${assignedPos}</span><span class="lineup-vcol-rank" style="color:${getRankColor(defRank)};">${defRank}</span>${subLvHtml}`;
     }
+    const ovr = getPlayerOverall(p);
+    const ovrR = getRank(ovr);
     const mR = getRank(p.meet);
     const pR = getRank(p.power);
     const sR = getRank(p.speed);
@@ -849,7 +1009,11 @@ function renderPreMatchLineup() {
         ${renderAvatarSVG(p, 42)}
         <div class="lineup-main-col">
           <div class="lineup-name-row">
-            <span class="lineup-player-name">${p.name}${renderConditionArrowHTML(p)}</span>
+            <span class="lineup-name-meta">
+              <span class="lineup-player-name">${p.name}</span>
+              ${renderConditionArrowHTML(p)}
+              <span class="roster-overall-badge lineup-ovr-badge">総合 ${formatRankVal(ovrR, ovr)}</span>
+            </span>
             <span class="lineup-swap-tag">${isSel ? '入替先を選択' : '入替'}</span>
           </div>
           <div class="lineup-stats-grid">
@@ -966,6 +1130,8 @@ function renderPreMatchLineup() {
       const isSel = selectedBenchId === p.id;
       const isPit = p.role === 'pitcher';
       const fullPos = isPit ? '投手' : (POS_FULL_NAME[p.pos] || p.pos);
+      const ovr = getPlayerOverall(p);
+      const ovrR = getRank(ovr);
       let statsHtml = '';
       if (isPit) {
         const vR = getRank(p.velocity);
@@ -996,7 +1162,11 @@ function renderPreMatchLineup() {
           ${renderAvatarSVG(p, 42)}
           <div class="lineup-main-col">
             <div class="lineup-name-row">
-              <span class="lineup-player-name">${p.name}${renderConditionArrowHTML(p)}</span>
+              <span class="lineup-name-meta">
+                <span class="lineup-player-name">${p.name}</span>
+                ${renderConditionArrowHTML(p)}
+                <span class="roster-overall-badge lineup-ovr-badge">総合 ${formatRankVal(ovrR, ovr)}</span>
+              </span>
               <span class="lineup-swap-tag">${isSel ? '交換先を選択' : '交換'}</span>
             </div>
             <div class="lineup-stats-grid">${statsHtml}</div>
@@ -1101,11 +1271,20 @@ function renderMatch() {
   const activeIdx = m.finished ? -1 : (m.inning - 1);
   const totalCols = Math.max(7, m.myScores.length, m.oppScores.length, m.inning || 7);
   const colNums = Array.from({ length: totalCols }, (_, i) => i + 1);
+  const oppCellText = idx => {
+    const v = m.oppScores[idx];
+    if (m.finished && m.oppTotal > m.myTotal && idx === m.inning - 1 && (v === null || typeof v === 'undefined')) {
+      return 'X';
+    }
+    return c(v);
+  };
   document.getElementById('scoreboard-head').innerHTML = `
     <tr>
       <th class="team-col">チーム</th>
       ${colNums.map((num, idx) => `<th class="${idx === activeIdx ? 'now-inning-head' : ''}">${num}</th>`).join('')}
       <th class="total-col">計</th>
+      <th class="stat-col">安</th>
+      <th class="stat-col">失</th>
     </tr>
   `;
   document.getElementById('scoreboard-body').innerHTML = `
@@ -1113,11 +1292,15 @@ function renderMatch() {
       <td class="team-col">${escapeHtmlText(getMySchoolName(state))}</td>
       ${colNums.map((_, idx) => `<td class="${!m.finished && m.isTop && idx === activeIdx ? 'now-cell' : ''}">${c(m.myScores[idx])}</td>`).join('')}
       <td class="total-col">${m.myTotal}</td>
+      <td class="stat-col">${m.myHits || 0}</td>
+      <td class="stat-col">${m.myErrors || 0}</td>
     </tr>
     <tr>
       <td class="team-col">${escapeHtmlText(getOppSchoolName(m))}</td>
-      ${colNums.map((_, idx) => `<td class="${!m.finished && !m.isTop && idx === activeIdx ? 'now-cell' : ''}">${c(m.oppScores[idx])}</td>`).join('')}
+      ${colNums.map((_, idx) => `<td class="${!m.finished && !m.isTop && idx === activeIdx ? 'now-cell' : ''}">${oppCellText(idx)}</td>`).join('')}
       <td class="total-col">${m.oppTotal}</td>
+      <td class="stat-col">${m.oppHits || 0}</td>
+      <td class="stat-col">${m.oppErrors || 0}</td>
     </tr>
   `;
 
@@ -1198,6 +1381,12 @@ function renderMatch() {
     };
   });
 
+  const liveEl = document.getElementById('sponavi-live');
+  const logsEl = document.getElementById('match-logs');
+  const showFinishedPanels = Boolean(m.finished && !m.lastResult);
+  if (liveEl) liveEl.classList.toggle('hidden', showFinishedPanels);
+  if (logsEl) logsEl.classList.toggle('hidden', showFinishedPanels);
+
   const shobuEl = document.getElementById('shobudokoro-panel');
   const denreiEl = document.getElementById('denrei-panel');
   const resEl = document.getElementById('match-result-panel');
@@ -1223,47 +1412,149 @@ function renderMatch() {
     resEl.classList.add('hidden');
     denreiEl.classList.add('hidden');
     finEl.classList.remove('hidden');
-    const resBadgeText = m.myTotal > m.oppTotal ? '勝利！' : (m.myTotal < m.oppTotal ? '敗戦' : '引き分け');
-    const resBadgeBg = m.myTotal > m.oppTotal ? '#dc2626' : (m.myTotal < m.oppTotal ? '#334155' : '#0284c7');
-    const scoreBannerHtml = `
-      <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius: var(--radius-sm); padding: var(--space-2) var(--space-3); margin-bottom: var(--space-2); display:flex; align-items:center; justify-content:space-between; gap: var(--space-2);">
-        <span style="font-size:12px; font-weight:900; color:var(--navy);">${escapeHtmlText(getMySchoolName(state))} ${m.myTotal} - ${m.oppTotal} ${escapeHtmlText(getOppSchoolName(m))}</span>
-        <span style="font-size: var(--text-caption); font-weight:900; color:#fff; background:${resBadgeBg}; padding: var(--space-1) var(--space-2); border-radius: var(--radius-full); flex-shrink:0;">${resBadgeText}</span>
-      </div>
-    `;
-    const mgHtml = (m.matchGrowths || []).length > 0
-      ? `<div class="report-sec" style="margin-bottom: var(--space-2);">
-           <div class="report-sec-title">試合後の出場選手成長・特能</div>
-           <div style="max-height:120px; overflow-y:auto;">
-             ${m.matchGrowths.map(g => `<div class="growth-row"><span style="font-weight:800;">${g.name}</span><span class="growth-badge">${g.changes.join(' / ')}</span></div>`).join('')}
-           </div>
-         </div>`
-      : '';
-    finEl.innerHTML = `
-      ${scoreBannerHtml}
-      ${mgHtml}
-      <button type="button" class="btn-3d-primary" id="btn-match-done">結果を確定して監督室へ戻る</button>
-    `;
-    document.getElementById('btn-match-done').addEventListener('click', () => runAfterTap(() => {
-      stopMatchTimer();
-      const shouldRetire = Boolean(state.match && state.match.triggersRetirement);
-      const retireReason = (state.match && state.match.retirementReason) || '夏の大会終了';
-      const matchAwakenings = (state.match && Array.isArray(state.match.specialAwakenings))
-        ? state.match.specialAwakenings.slice()
-        : [];
-      state.match = null;
-      if (matchAwakenings.length > 0) {
-        if (!Array.isArray(state.pendingAwakenings)) state.pendingAwakenings = [];
-        matchAwakenings.forEach(a => state.pendingAwakenings.push(a));
+
+    const mySchoolDisp = escapeHtmlText(getMySchoolName(state));
+    const oppSchoolDisp = escapeHtmlText(getOppSchoolName(m));
+    const isWin = m.myTotal > m.oppTotal;
+    const isDraw = m.myTotal === m.oppTotal;
+    const outcomeClass = isWin ? 'is-win' : (isDraw ? 'is-draw' : 'is-lose');
+    const resBadgeText = isWin ? '勝利！！' : (isDraw ? '引き分け' : '敗戦…');
+    const intGrowths = Array.isArray(m.matchIntGrowths) ? m.matchIntGrowths : [];
+    const postStep = m.postMatchStep === 'growth' ? 'growth' : 'summary';
+
+    if (postStep === 'summary') {
+      const spAbilities = Array.isArray(m.specialAbilityGains) ? m.specialAbilityGains : [];
+      const spAwakenings = Array.isArray(m.specialAwakenings) ? m.specialAwakenings : [];
+      const statUpPlayerCount = intGrowths.filter(g => g.statUps && g.statUps.length > 0).length;
+      const highlights = [];
+      if (statUpPlayerCount > 0) {
+        highlights.push(`<span class="postmatch-hl-pill is-up">能力アップ：${statUpPlayerCount}名</span>`);
+      } else {
+        highlights.push(`<span class="postmatch-hl-pill">能力の数値に変動なし</span>`);
       }
-      if (shouldRetire) {
-        state.pendingRetireReport = buildThirdYearRetirementPlan(retireReason);
+      if (spAbilities.length > 0) {
+        highlights.push(`<span class="postmatch-hl-pill is-ab">🌟 特能獲得：${spAbilities.length}名</span>`);
       }
-      saveState();
-      updateMatchFullscreenMode();
-      switchTab('home');
-      renderAll();
-    }));
+      if (spAwakenings.length > 0) {
+        highlights.push(`<span class="postmatch-hl-pill is-awk">✨ 覚醒：${spAwakenings.length}名</span>`);
+      }
+      const noteText = m.tournamentOutcomeNote || (isWin ? '見事勝利を収めました！' : (isDraw ? '熱戦の末に引き分けとなりました。' : '悔しい結果となりました。次戦に向けて鍛えましょう。'));
+
+      finEl.innerHTML = `
+        <div class="postmatch-card postmatch-summary ${outcomeClass}">
+          <div class="postmatch-hero">
+            <div class="postmatch-step-tag">試合総括（1/2）</div>
+            <div class="postmatch-result-title">${resBadgeText}</div>
+            <div class="postmatch-score-row">
+              <div class="postmatch-team">
+                <div class="postmatch-team-name">${mySchoolDisp}</div>
+                <div class="postmatch-team-score">${m.myTotal}</div>
+              </div>
+              <div class="postmatch-vs-dash">-</div>
+              <div class="postmatch-team">
+                <div class="postmatch-team-name">${oppSchoolDisp}</div>
+                <div class="postmatch-team-score">${m.oppTotal}</div>
+              </div>
+            </div>
+            <div class="postmatch-boxscore-bar">
+              <span>安打 ${m.myHits || 0} - ${m.oppHits || 0}</span>
+              <span>失策 ${m.myErrors || 0} - ${m.oppErrors || 0}</span>
+            </div>
+          </div>
+          <div class="postmatch-body">
+            <div class="postmatch-note">${escapeHtmlText(noteText)}</div>
+            <div class="postmatch-highlights">${highlights.join('')}</div>
+          </div>
+          <button type="button" class="btn-3d-primary postmatch-next-btn" id="btn-match-to-growth">能力変化を見る →</button>
+        </div>
+      `;
+      document.getElementById('btn-match-to-growth').addEventListener('click', () => runAfterTap(() => {
+        if (!state.match) return;
+        state.match.postMatchStep = 'growth';
+        playSelectSE();
+        saveState();
+        renderMatch();
+      }));
+    } else {
+      const growthRowsHtml = intGrowths.length > 0
+        ? intGrowths.map(g => {
+            const livePlayer = state.players.find(x => x.id === g.playerId);
+            const avatarHtml = livePlayer ? renderAvatarSVG(livePlayer, 38) : '';
+            const chipsHtml = [
+              ...(g.awakened ? [`<span class="eikan-stat-chip is-awk">✨ 覚醒！</span>`] : []),
+              ...(g.abilities || []).map(ab => `<span class="ability-chip tier-${ab.newTier || 1}">🌟 ${escapeHtmlText(ab.label)}</span>`),
+              ...(g.statUps || []).map(su => {
+                const rankUpTag = (su.afterRank && su.beforeRank && su.afterRank !== su.beforeRank)
+                  ? `<span class="eikan-rank-up">${su.beforeRank}→${su.afterRank}</span>`
+                  : '';
+                const learnedTag = (su.learned && su.learned.length > 0)
+                  ? `<span class="eikan-learned-tag">新:${escapeHtmlText(su.learned.join(','))}</span>`
+                  : '';
+                return `
+                  <span class="eikan-stat-chip">
+                    <span class="eikan-stat-lbl">${escapeHtmlText(su.label)}</span>
+                    <span class="eikan-stat-vals">${su.beforeInt}${su.unit || ''} → <strong>${su.afterInt}${su.unit || ''}</strong></span>
+                    <span class="eikan-stat-plus">+${su.intGain}</span>
+                    ${rankUpTag}${learnedTag}
+                  </span>
+                `;
+              })
+            ].join('');
+            return `
+              <div class="eikan-growth-row">
+                <div class="eikan-growth-head">
+                  ${avatarHtml}
+                  <div class="eikan-growth-ident">
+                    <div class="eikan-growth-name">${escapeHtmlText(g.name)}</div>
+                    <div class="eikan-growth-sub">${g.grade}年 / ${POS_FULL_NAME[g.pos] || g.pos}</div>
+                  </div>
+                </div>
+                <div class="eikan-growth-chips">${chipsHtml}</div>
+              </div>
+            `;
+          }).join('')
+        : `
+          <div class="eikan-growth-empty">
+            <div style="font-size:13px; font-weight:900; color:var(--navy); margin-bottom: var(--space-1);">能力の数値に変動はありませんでした</div>
+            <div style="font-size:12px; color:var(--text-muted); line-height:1.5;">出場した選手の経験値はしっかり蓄積されています。次の試合や個別指導での成長に期待しましょう！</div>
+          </div>
+        `;
+
+      finEl.innerHTML = `
+        <div class="postmatch-card postmatch-growth">
+          <div class="postmatch-growth-hdr">
+            <div>
+              <div class="postmatch-step-tag is-dark">試合後 能力変化（2/2）</div>
+              <div class="postmatch-growth-title">能力アップ一覧</div>
+            </div>
+            <span class="postmatch-growth-count">${intGrowths.length}名</span>
+          </div>
+          <div class="eikan-growth-list">${growthRowsHtml}</div>
+          <button type="button" class="btn-3d-primary postmatch-next-btn" id="btn-match-done">次へ</button>
+        </div>
+      `;
+      document.getElementById('btn-match-done').addEventListener('click', () => runAfterTap(() => {
+        stopMatchTimer();
+        const shouldRetire = Boolean(state.match && state.match.triggersRetirement);
+        const retireReason = (state.match && state.match.retirementReason) || '夏の大会終了';
+        const matchAwakenings = (state.match && Array.isArray(state.match.specialAwakenings))
+          ? state.match.specialAwakenings.slice()
+          : [];
+        state.match = null;
+        if (matchAwakenings.length > 0) {
+          if (!Array.isArray(state.pendingAwakenings)) state.pendingAwakenings = [];
+          matchAwakenings.forEach(a => state.pendingAwakenings.push(a));
+        }
+        if (shouldRetire) {
+          state.pendingRetireReport = buildThirdYearRetirementPlan(retireReason);
+        }
+        playSelectSE();
+        saveState();
+        updateMatchFullscreenMode();
+        switchTab('home');
+        renderAll();
+      }));
+    }
   } else if (m.denrei && m.denrei.introPending) {
     resEl.classList.add('hidden');
     finEl.classList.add('hidden');

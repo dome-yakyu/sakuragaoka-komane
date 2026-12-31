@@ -43,11 +43,18 @@ function renderTop() {
   const nextMatchEl = document.getElementById('next-match-tag');
   if (nextMatchEl) nextMatchEl.textContent = getNextUpcomingEventLabel(state);
 
-  const skipLocked = isMatchModeActive() || Boolean(state.pendingNewYearReport) || Boolean(state.pendingRetireReport) || Boolean(state.pendingSeasonalEvent) || Boolean(Array.isArray(state.pendingAwakenings) && state.pendingAwakenings.length > 0);
+  const skipLocked = isMatchModeActive() || Boolean(state.pendingNewYearReport) || Boolean(state.pendingRetireReport) || Boolean(state.pendingSeasonalEvent) || Boolean(state.pendingAdvisorWeekNotice) || Boolean(state.pendingDraftReport) || Boolean(state.pendingGraduationCeremony) || Boolean(state.pendingHomecoming) || Boolean(Array.isArray(state.pendingAwakenings) && state.pendingAwakenings.length > 0);
   const skipWeekBtn = document.getElementById('btn-skip-week');
   if (skipWeekBtn) skipWeekBtn.disabled = skipLocked;
   const skipMonthBtn = document.getElementById('btn-skip-month');
   if (skipMonthBtn) skipMonthBtn.disabled = skipLocked;
+  const homeSkipBtn = document.getElementById('btn-home-skip');
+  if (homeSkipBtn) {
+    const homeTabEl = document.getElementById('tab-home');
+    const isHomeMain = Boolean(homeTabEl && !homeTabEl.classList.contains('hidden') && !state.subMode && !isMatchModeActive());
+    homeSkipBtn.classList.toggle('hidden', !isHomeMain);
+    homeSkipBtn.disabled = skipLocked;
+  }
   Object.keys(PROGRESS_SKIP_DESTINATIONS).forEach(key => {
     const dest = PROGRESS_SKIP_DESTINATIONS[key];
     const btn = document.getElementById(dest.btnId);
@@ -67,7 +74,8 @@ function renderTop() {
   const dotsWrap = document.getElementById('ap-dots-wrap');
   if (dotsWrap) dotsWrap.innerHTML = dots;
   const tournWeekInfo = getPrefTournamentWeekInfo(state.weekIndex, state);
-  const isTournWeek = Boolean(tournWeekInfo) || isFixedTournamentWeekDone(state);
+  const fixedWeekEv = getScheduledEventForWeek(state.weekIndex % 48, state);
+  const isTournWeek = Boolean(tournWeekInfo) || Boolean(fixedWeekEv) || isFixedTournamentWeekDone(state);
 
   const topApPill = document.getElementById('top-ap-pill');
   if (topApPill) topApPill.style.display = isTournWeek ? 'none' : '';
@@ -78,14 +86,31 @@ function renderTop() {
 
   const disabled = isTournWeek || state.ap <= 0 || state.subMode !== null;
   const scoutFull = scoutedCnt >= scoutMax;
+  const scoutDisabled = isTournWeek || state.ap < 2 || state.subMode !== null || scoutFull;
   document.getElementById('act-coach').disabled = disabled;
   document.getElementById('act-practice-match').disabled = isTournWeek || state.ap < 2 || state.subMode !== null;
-  document.getElementById('act-scout').disabled = isTournWeek || state.ap < 2 || state.subMode !== null || scoutFull;
+  document.getElementById('act-scout').disabled = scoutDisabled;
+
+  let scoutReason = '';
+  if (scoutFull) {
+    scoutReason = `内定枠消費済（${scoutedCnt}/${scoutMax}人）`;
+  } else if (isTournWeek) {
+    scoutReason = '大会・特別試合週のため不可';
+  } else if (state.ap < 2) {
+    scoutReason = '行動回数不足（必要:2回）';
+  } else if (state.subMode !== null) {
+    scoutReason = '他の操作を進行中';
+  }
+  const scoutCostEl = document.getElementById('act-scout-cost');
+  const scoutReasonEl = document.getElementById('act-scout-reason');
+  if (scoutCostEl) scoutCostEl.classList.toggle('hidden', Boolean(scoutDisabled && scoutReason));
+  if (scoutReasonEl) {
+    scoutReasonEl.textContent = scoutReason;
+    scoutReasonEl.classList.toggle('hidden', !(scoutDisabled && scoutReason));
+  }
   const scoutDescEl = document.getElementById('act-scout-desc');
   if (scoutDescEl) {
-    scoutDescEl.textContent = scoutFull
-      ? 'スカウト枠が埋まっています'
-      : '47都道府県から新星を発掘';
+    scoutDescEl.textContent = scoutReason || '47都道府県から新星を発掘';
   }
   document.getElementById('act-interact').disabled = disabled;
 }
@@ -138,10 +163,11 @@ function renderHomeMain(panel) {
   const pwrEl = document.getElementById('ui-team-power');
   if (pwrEl) pwrEl.innerHTML = `${pwr} <span class="rank-badge rank-${rnk}">${rnk}</span>`;
 
-  // 大会週・週終了時のコマンド差し替え表示
+  // 大会週・招待試合・週終了時のコマンド差し替え表示
   const cmdGridEl = document.getElementById('cmd-action-grid');
   const tournPanelEl = document.getElementById('tournament-week-panel');
   const tWeekInfo = getPrefTournamentWeekInfo(state.weekIndex, state);
+  const fixedEv = tWeekInfo ? null : getScheduledEventForWeek(state.weekIndex % 48, state);
   const fixedTournDone = isFixedTournamentWeekDone(state);
   if (cmdGridEl && tournPanelEl) {
     if (tWeekInfo && !tWeekInfo.weekDone && tWeekInfo.match) {
@@ -182,6 +208,38 @@ function renderHomeMain(panel) {
           playSelectSE();
           saveState();
           renderAll();
+        }));
+      }
+    } else if (fixedEv && !fixedTournDone) {
+      cmdGridEl.classList.add('hidden');
+      tournPanelEl.classList.remove('hidden');
+      const oppText = fixedEv.oppSchool || fixedEv.oppName;
+      const mySchoolDisp = escapeHtmlText(getMySchoolName(state));
+      const fixedMatchTarget = {
+        eventId: fixedEv.eventId,
+        eventName: fixedEv.eventName,
+        oppSchool: fixedEv.oppSchool,
+        oppName: fixedEv.oppName,
+        oppPower: fixedEv.oppPower
+      };
+      tournPanelEl.innerHTML = `
+        <button type="button" class="tournament-hero-btn" id="btn-tournament-start">
+          <span class="tournament-hero-badge">春の特別試合</span>
+          <span class="tournament-hero-title">${fixedEv.eventName}</span>
+          <span class="tournament-hero-sub">${mySchoolDisp} vs ${escapeHtmlText(oppText)}（タップして試合開始）</span>
+        </button>
+      `;
+      const tBtn = document.getElementById('btn-tournament-start');
+      if (tBtn) {
+        tBtn.addEventListener('click', () => runAfterTap(() => {
+          tournamentConfirmTarget = fixedMatchTarget;
+          const msgEl = document.getElementById('tournament-confirm-msg');
+          if (msgEl) {
+            msgEl.innerHTML = `${fixedEv.eventName}<br>${mySchoolDisp} vs <span style="color:var(--crimson);">${escapeHtmlText(oppText)}</span> を始めますか？`;
+          }
+          const modal = document.getElementById('tournament-confirm-modal');
+          if (modal) modal.classList.remove('hidden');
+          playSelectSE();
         }));
       }
     } else if ((tWeekInfo && tWeekInfo.weekDone) || fixedTournDone) {
@@ -252,28 +310,6 @@ function renderHomeMain(panel) {
       cmdGridEl.classList.remove('hidden');
     }
   }
-
-  // Pickup members horizontal strip (starter + lineup + bench)
-  const strip = document.getElementById('ui-roster-strip');
-  if (strip) {
-    const orderedIds = [];
-    if (state.starterId) orderedIds.push(state.starterId);
-    (state.lineup || []).forEach(id => { if (!orderedIds.includes(id)) orderedIds.push(id); });
-    state.players.forEach(p => { if (!orderedIds.includes(p.id)) orderedIds.push(p.id); });
-    const picks = orderedIds.map(id => state.players.find(p => p.id === id)).filter(Boolean);
-    strip.innerHTML = picks.map(p => {
-      const ov = getPlayerOverall(p);
-      const r = getRank(ov);
-      const tag = p.role === 'pitcher' ? `投 ${r}` : `${p.pos} ${r}`;
-      return `
-        <div class="mini-player" data-avatar-pid="${p.id}">
-          <div class="mini-av">${renderAvatarSVG(p, 44)}</div>
-          <div class="mini-name">${p.name.split(' ')[0]}</div>
-          <div class="mini-stat">${tag}</div>
-        </div>
-      `;
-    }).join('');
-  }
 }
 
 function renderCoach(panel) {
@@ -282,7 +318,7 @@ function renderCoach(panel) {
     panel.innerHTML = `
       <h3 class="sec-title">
         <span class="sec-title-left"><span class="title-bar"></span><span>指導：選手を1人選んでください</span></span>
-        <button type="button" class="mini-btn" style="color:var(--navy); border-color:#cbd8ec;" id="btn-coach-cancel">戻る</button>
+        <button type="button" class="btn-3d-blue btn-back" id="btn-coach-cancel">戻る</button>
       </h3>
       <div class="coach-grid">
         ${state.players.map(p => `
@@ -328,7 +364,7 @@ function renderCoach(panel) {
     panel.innerHTML = `
       <h3 class="sec-title">
         <span class="sec-title-left"><span class="title-bar"></span><span>指導：伸ばす能力を選択</span></span>
-        <button type="button" class="mini-btn" style="color:var(--navy); border-color:#cbd8ec;" id="btn-coach-back">選び直す</button>
+        <button type="button" class="btn-3d-blue btn-back" id="btn-coach-back">選び直す</button>
       </h3>
       <div style="display:flex; align-items:center; gap: var(--space-2); margin-bottom: var(--space-2);">
         ${renderAvatarSVG(p, 44)}
@@ -399,7 +435,7 @@ function renderCoach(panel) {
     panel.innerHTML = `
       <h3 class="sec-title">
         <span class="sec-title-left"><span class="title-bar"></span><span>コンバート（守備位置増加）</span></span>
-        <button type="button" class="mini-btn" style="color:var(--navy); border-color:#cbd8ec;" id="btn-conv-back">戻る</button>
+        <button type="button" class="btn-3d-blue btn-back" id="btn-conv-back">戻る</button>
       </h3>
       <div style="display:flex; align-items:center; gap: var(--space-2); margin-bottom: var(--space-2);">
         ${renderAvatarSVG(p, 40)}
@@ -551,7 +587,7 @@ function renderScoutRegion(panel) {
   panel.innerHTML = `
     <h3 class="sec-title">
       <span class="sec-title-left"><span class="title-bar"></span><span>全国スカウト：地方を選択</span></span>
-      <button type="button" class="mini-btn" style="color:var(--navy); border-color:#cbd8ec;" id="btn-scout-cancel">戻る</button>
+      <button type="button" class="btn-3d-blue btn-back" id="btn-scout-cancel">戻る</button>
     </h3>
     <div class="scout-map-notice">
       <span>格：<strong>${rankInfo.label}</strong>（${rankInfo.scopeLabel}） / 地元：${homeReg} / 内定：<strong>${getScoutedCount()}/${getMaxScoutSlots(state.schoolRank)}人</strong></span>
@@ -572,6 +608,7 @@ function renderScoutRegion(panel) {
       const tr = SCOUT_TRENDS[id];
       return `<span class="trend-legend-item"><span class="trend-dot" style="background:${tr.fill};"></span>${tr.name}</span>`;
     }).join('')}</div>
+    <div id="scout-region-reason" class="scout-reason-banner hidden"></div>
   `;
   document.getElementById('btn-scout-cancel').addEventListener('click', () => runAfterTap(() => {
     state.subMode = null;
@@ -581,7 +618,16 @@ function renderScoutRegion(panel) {
   panel.querySelectorAll('[data-pick-region]').forEach(g => {
     g.addEventListener('click', () => {
       const rIdx = Number(g.dataset.pickRegion);
-      if (!isRegionInScoutRange(rIdx)) return;
+      if (!isRegionInScoutRange(rIdx)) {
+        const regName = (PREFECTURE_REGIONS[rIdx] && PREFECTURE_REGIONS[rIdx].name) || 'この地方';
+        const reasonEl = document.getElementById('scout-region-reason');
+        if (reasonEl) {
+          reasonEl.textContent = `※ ${regName}は現在の学校の格（${rankInfo.label}）ではスカウト範囲外です`;
+          reasonEl.classList.remove('hidden');
+        }
+        playTone(260, 0.08);
+        return;
+      }
       runAfterTap(() => {
         state.scoutRegionIdx = rIdx;
         scoutSelectedPref = null;
@@ -724,7 +770,7 @@ function renderScoutPref(panel) {
   panel.innerHTML = `
     <h3 class="sec-title">
       <span class="sec-title-left"><span class="title-bar"></span><span>${reg.name}：都道府県を選択</span></span>
-      <button type="button" class="mini-btn" style="color:var(--navy); border-color:#cbd8ec;" id="btn-scout-back-region">地方選択に戻る</button>
+      <button type="button" class="btn-3d-blue btn-back" id="btn-scout-back-region">地方選択に戻る</button>
     </h3>
     <div class="scout-map-notice">
       <span>格：<strong>${rankInfo.label}</strong> / 残り行動：<strong>${state.ap}回</strong> / 内定：<strong>${getScoutedCount()}/${getMaxScoutSlots(state.schoolRank)}人</strong>（1回目で選択・2回目で移動確認）</span>
@@ -749,9 +795,24 @@ function renderScoutPref(panel) {
   panel.querySelectorAll('[data-pick-pref]').forEach(g => {
     g.addEventListener('click', () => {
       const pf = g.dataset.pickPref;
-      if (!isPrefInScoutRange(pf)) return;
+      const detailBox = panel.querySelector('.scout-pref-detail');
+      if (!isPrefInScoutRange(pf)) {
+        if (detailBox) {
+          detailBox.classList.remove('has-sel');
+          detailBox.innerHTML = `<span style="color:var(--crimson); font-weight:900;">※ ${formatPrefFullName(pf)}は現在の学校の格（${rankInfo.label}）ではスカウト範囲外です</span>`;
+        }
+        playTone(260, 0.08);
+        return;
+      }
       const cost = getScoutCost(pf);
-      if (state.ap < cost) return;
+      if (state.ap < cost) {
+        if (detailBox) {
+          detailBox.classList.remove('has-sel');
+          detailBox.innerHTML = `<span style="color:var(--crimson); font-weight:900;">※ ${formatPrefFullName(pf)}への移動は行動${cost}回必要です（残り${state.ap}回のため不足）</span>`;
+        }
+        playTone(260, 0.08);
+        return;
+      }
       if (scoutSelectedPref !== pf) {
         scoutSelectedPref = pf;
         playSelectSE();
@@ -797,7 +858,7 @@ function renderScoutList(panel) {
             </div>
             <div>
               <div style="display:flex; justify-content:space-between; font-size: var(--text-caption); font-weight:800; color:var(--text-muted);">
-                <span>手応え</span><span>${c.affinity}%</span>
+                <span>${c.committed ? '内定確定' : '手応え'}</span><span>${c.affinity}%</span>
               </div>
               <div class="eikan-aff-track"><div class="eikan-aff-fill" style="width:${c.affinity}%"></div></div>
             </div>
@@ -815,29 +876,35 @@ function renderScoutList(panel) {
     });
   });
   panel.querySelectorAll('[data-scidx]').forEach(card => {
-    card.addEventListener('click', () => runAfterTap(() => {
+    card.addEventListener('click', () => {
       const c = cands[Number(card.dataset.scidx)];
-      const beforeAffinity = Number(c.affinity) || 0;
-      const affGain = calcScoutAffinityGain(c);
-      c.affinity = Math.min(100, beforeAffinity + affGain);
-      const tegotae = getScoutTegotae(affGain);
-      let justCommitted = false;
-      if (!c.committed && c.affinity >= 100) {
-        c.committed = true;
-        c.affinity = 100;
-        justCommitted = true;
-        if (!state.scouted.some(x => x.name === c.name && x.school === c.school)) {
-          state.scouted.push({ name: c.name, school: c.school, pos: c.pos, role: c.role, rank: c.rank, personality: c.personality });
-        }
+      if (!c || c.committed) {
+        playTone(260, 0.08);
+        return;
       }
-      state.weekActions.push(`【スカウト】${c.pref}・${c.name}を視察（${tegotae}${justCommitted ? '・内定！' : ''}）`);
-      addLog(`${c.school}の${c.name}をスカウト！${tegotae}（手応え${c.affinity}%）${justCommitted ? ' 内定獲得！' : ''}`, justCommitted ? 'good' : 'normal');
-      state.scoutResult = { c, affGain, beforeAffinity, afterAffinity: c.affinity, tegotae, justCommitted };
-      state.subMode = 'scout_result';
-      playTone(justCommitted ? 900 : 660, 0.14);
-      saveState();
-      renderAll();
-    }));
+      runAfterTap(() => {
+        const beforeAffinity = Number(c.affinity) || 0;
+        const affGain = calcScoutAffinityGain(c);
+        c.affinity = Math.min(100, beforeAffinity + affGain);
+        let justCommitted = false;
+        if (!c.committed && c.affinity >= 100) {
+          c.committed = true;
+          c.affinity = 100;
+          justCommitted = true;
+          if (!state.scouted.some(x => x.name === c.name && x.school === c.school)) {
+            state.scouted.push({ name: c.name, school: c.school, pos: c.pos, role: c.role, rank: c.rank, personality: c.personality });
+          }
+        }
+        const tegotae = getScoutTegotae(affGain, justCommitted);
+        state.weekActions.push(`【スカウト】${c.pref}・${c.name}を視察（${tegotae}）`);
+        addLog(`${c.school}の${c.name}をスカウト！${tegotae}（手応え${c.affinity}%）`, justCommitted ? 'good' : 'normal');
+        state.scoutResult = { c, affGain, beforeAffinity, afterAffinity: c.affinity, tegotae, justCommitted };
+        state.subMode = 'scout_result';
+        playTone(justCommitted ? 900 : 660, 0.14);
+        saveState();
+        renderAll();
+      });
+    });
   });
   document.getElementById('btn-scout-skip').addEventListener('click', () => runAfterTap(() => {
     state.weekActions.push(`【スカウト】${state.scoutPref}を視察（見送り）`);
@@ -858,13 +925,16 @@ function renderScoutResult(panel) {
     cancelAnimationFrame(scoutResultAnimId);
     scoutResultAnimId = null;
   }
+  const headlineHtml = sr.justCommitted
+    ? `<div class="result-headline">内定獲得！</div><div class="scout-commit-quote">「熱心な誘いに心を打たれました！」</div>`
+    : `<div class="result-headline">${escapeHtmlText(sr.tegotae)}</div>`;
   panel.innerHTML = `
     <div class="result-box ${sr.justCommitted ? 'success' : ''}" style="${sr.justCommitted ? '' : 'background:linear-gradient(135deg, #1c3a6e 0%, #2b5499 100%); border:2px solid #93c5fd;'}">
       <div class="result-badge" style="${sr.justCommitted ? '' : 'background:#ffe27a; color:#5c2d00;'}">${sr.justCommitted ? '内定獲得！！' : 'スカウト視察'}</div>
       <div style="display:flex; justify-content:center; margin: var(--space-2) 0 var(--space-2);">
         ${renderAvatarSVG(sr.c, 78)}
       </div>
-      <div class="result-headline">${sr.tegotae}</div>
+      ${headlineHtml}
       <div class="result-detail" style="margin-bottom: var(--space-1);">${sr.c.name}（${sr.c.school} / ${sr.c.pos}）</div>
       <div class="sr-aff-wrap">
         <div class="sr-aff-head">
@@ -948,7 +1018,7 @@ function renderInteract(panel) {
     panel.innerHTML = `
       <h3 class="sec-title">
         <span class="sec-title-left"><span class="title-bar"></span><span>交流：励ます選手を選択（行動1回）</span></span>
-        <button type="button" class="mini-btn" style="color:var(--navy); border-color:#cbd8ec;" id="btn-interact-cancel">戻る</button>
+        <button type="button" class="btn-3d-blue btn-back" id="btn-interact-cancel">戻る</button>
       </h3>
       <div style="font-size: var(--text-caption); color:var(--text-muted); margin-bottom: var(--space-2);">
         調子が悪い順に表示しています。交流すると<strong>好感度</strong>が上がり、成功すると調子も1段階UP！
@@ -961,7 +1031,7 @@ function renderInteract(panel) {
           const rate = getExchangeSuccessRate(c);
           const aff = getPlayerAffection(p);
           return `
-            <button type="button" class="exchange-card" data-ipid="${p.id}">
+            <button type="button" class="exchange-card cond-card-lv-${c}" data-ipid="${p.id}">
               ${renderAvatarSVG(p, 40)}
               <div style="flex:1; min-width:0;">
                 <div style="display:flex; align-items:center; gap: var(--space-1);">
@@ -973,10 +1043,7 @@ function renderInteract(panel) {
                   ? '<div class="exchange-max-note" style="color:#be185d;">調子MAX（好感度UPのみ）</div>'
                   : `<div style="font-size: var(--text-caption); font-weight:800; color:#059669; margin-top: var(--space-1);">調子UP成功率 ${rate}% ＋ 好感度UP</div>`}
               </div>
-              <span class="exchange-cond-pill">
-                <span>${info.label}</span>
-                <span style="color:${info.color}; font-size:13px;">${info.arrow}</span>
-              </span>
+              ${renderConditionBadgeHTML(c)}
             </button>
           `;
         }).join('')}
@@ -1008,8 +1075,7 @@ function renderInteract(panel) {
     }
     const c = getPlayerCondition(p);
     const isMax = c >= 4;
-    const info = CONDITION_LEVELS[c];
-    const nextInfo = CONDITION_LEVELS[Math.min(4, c + 1)];
+    const nextC = Math.min(4, c + 1);
     const rate = getExchangeSuccessRate(c);
     const curAff = getPlayerAffection(p);
     panel.innerHTML = `
@@ -1020,10 +1086,10 @@ function renderInteract(panel) {
         <div style="font-size:15px; font-weight:900; line-height:1.45; margin-bottom: var(--space-2);">
           ${p.name}選手と交流しますか？${isMax ? '（調子MAX）' : `（調子UP成功率${rate}%）`}
         </div>
-        <div style="font-size: var(--text-caption); color:#cbd5e1; margin-bottom: var(--space-2);">
+        <div style="display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap: var(--space-2); font-size: var(--text-caption); color:#cbd5e1; margin-bottom: var(--space-2);">
           ${isMax
-            ? `現在：<strong style="color:${info.color};">${info.label}${info.arrow}（維持）</strong>`
-            : `現在：<strong style="color:${info.color};">${info.label}${info.arrow}</strong> → 成功時：<strong style="color:${nextInfo.color};">${nextInfo.label}${nextInfo.arrow}</strong>`}
+            ? `<span>現在：</span>${renderConditionBadgeHTML(c)}<span>（維持）</span>`
+            : `<span>現在：</span>${renderConditionBadgeHTML(c)}<span style="color:#fde047; font-weight:900;">→</span><span>成功時：</span>${renderConditionBadgeHTML(nextC)}`}
         </div>
         <div style="font-size: var(--text-caption); color:#fbcfe8; font-weight:800; margin-bottom: var(--space-3);">
           ♥ 現在の好感度：${curAff} / 100（交流で好感度UP！）
@@ -1091,8 +1157,6 @@ function renderInteract(panel) {
   } else if (state.subMode === 'interact_result' && state.interactResult) {
     const ir = state.interactResult;
     const p = state.players.find(x => x.id === ir.playerId) || { id: -1, name: ir.name, personality: ir.personality };
-    const oldInfo = CONDITION_LEVELS[ir.oldCond] || CONDITION_LEVELS[DEFAULT_CONDITION];
-    const newInfo = CONDITION_LEVELS[ir.newCond] || CONDITION_LEVELS[DEFAULT_CONDITION];
     const affHtml = typeof ir.afterAff === 'number'
       ? `<div style="display:inline-flex; align-items:center; gap: var(--space-2); background:rgba(15,23,42,0.42); border:1px solid rgba(251,207,232,0.55); border-radius: var(--radius-full); padding: var(--space-1) var(--space-3); font-size:12.5px; font-weight:900; color:#fce7f3; margin-bottom: var(--space-3);">
            <span>♥ 好感度</span>
@@ -1110,14 +1174,14 @@ function renderInteract(panel) {
         <div class="exchange-speech">${ir.line}</div>
         ${ir.condUp
           ? `<div class="exchange-arrow-up">
-               <span style="color:${oldInfo.color};">${oldInfo.label}${oldInfo.arrow}</span>
-               <span style="color:#fef08a;">→</span>
-               <span style="color:${newInfo.color};">${newInfo.label}${newInfo.arrow}</span>
+               ${renderConditionBadgeHTML(ir.oldCond)}
+               <span style="color:#fef08a; font-weight:900;">→</span>
+               ${renderConditionBadgeHTML(ir.newCond)}
              </div>
              <div class="result-headline" style="font-size:19px; margin-bottom: var(--space-2);">調子が上がった！</div>`
           : (ir.wasMax
-            ? `<div class="result-headline" style="font-size:18px; margin-bottom: var(--space-2);">絶好調キープ＆絆が深まった！</div>`
-            : `<div class="result-headline" style="font-size:17px; margin-bottom: var(--space-2);">調子は変わらなかった…</div>`)}
+            ? `<div style="margin-bottom: var(--space-2);">${renderConditionBadgeHTML(ir.newCond, { large: true })}</div><div class="result-headline" style="font-size:18px; margin-bottom: var(--space-2);">絶好調キープ＆絆が深まった！</div>`
+            : `<div style="margin-bottom: var(--space-2);">${renderConditionBadgeHTML(ir.newCond)}</div><div class="result-headline" style="font-size:17px; margin-bottom: var(--space-2);">調子は変わらなかった…</div>`)}
         <div>${affHtml}</div>
         <button type="button" class="btn-3d-gold" style="width:100%; padding: var(--space-3); font-size:14px;" id="btn-interact-ok">OK</button>
       </div>
@@ -1220,7 +1284,7 @@ function renderTournamentBracket(panel) {
   panel.innerHTML = `
     <h3 class="sec-title">
       <span class="sec-title-left"><span class="title-bar"></span><span>${tState.eventName} トーナメント表（${tState.teams.length}校）</span></span>
-      <button type="button" class="mini-btn" style="color:var(--navy); border-color:#cbd8ec;" id="btn-bracket-back">戻る</button>
+      <button type="button" class="btn-3d-blue btn-back" id="btn-bracket-back">戻る</button>
     </h3>
     <div class="bracket-summary-bar">
       <span>${escapeHtmlText(getMySchoolName(state))}：${statusTxt}</span>

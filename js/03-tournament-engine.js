@@ -180,7 +180,7 @@ function simulateCpuBracketMatch(teamA, teamB, rng) {
 }
 
 const YEARLY_FIXED_EVENT_MATCHES = {
-  3: { eventId: 'invite', eventName: '招待試合', oppSchool: '青葉台女子', oppName: '【招待試合】青葉台女子', oppPower: 52, scheduleText: '週末に【招待試合】青葉台女子戦が組まれています！（OKでオーダー編成へ）' }
+  3: { eventId: 'invite', eventName: '招待試合', oppSchool: '青葉台女子', oppName: '【招待試合】青葉台女子', oppPower: 52, scheduleText: '週末に【招待試合】青葉台女子戦が組まれています！ホームの試合ボタンから挑みましょう。' }
 };
 
 const PREF_TOURNAMENT_ROUND_LABELS = ['1回戦', '2回戦', '3回戦', '準決勝', '決勝'];
@@ -791,9 +791,13 @@ function buildThirdYearRetirementPlan(reasonTitle) {
 function applyThirdYearRetirement(plan, opts) {
   const silent = Boolean(opts && opts.silent);
   syncPlayersSnapshotToYearHistory(state);
-  const retiredIdSet = new Set(state.players.filter(p => p.grade === 3).map(p => p.id));
+  const retiringPlayers = state.players.filter(p => p.grade === 3);
+  const retiredIdSet = new Set(retiringPlayers.map(p => p.id));
   const retiredCount = retiredIdSet.size;
   if (retiredCount > 0) {
+    if (typeof archiveRetiringPlayersAsGraduates === 'function') {
+      archiveRetiringPlayersAsGraduates(retiringPlayers, state, (plan && plan.reasonTitle) || '3年生退部');
+    }
     state.players = state.players.filter(p => p.grade < 3);
     rebuildLineupAfterGraduation(retiredIdSet);
     addLog(`💐 3年生${retiredCount}名が退部しました。新チームがスタート！`, 'event');
@@ -966,6 +970,24 @@ function executeSkipToTargetWeek(targetWeekIndex, destLabel, opts) {
     }
   };
 
+  const handleSkippedGraduateMilestones = (wIdx) => {
+    const wInYear = wIdx % 48;
+    const yNum = Math.floor(wIdx / 48) + 1;
+    if (wInYear === 42 && typeof resolveDraftForYear === 'function') {
+      const dr = resolveDraftForYear(yNum, { silent: true, state });
+      if (dr && dr.applicants && dr.applicants.length > 0) {
+        const hitCnt = dr.applicants.filter(a => a.drafted).length;
+        prevActions.push(`📣 【${yNum}年目ドラフト会議】プロ志望${dr.applicants.length}名中 ${hitCnt}名が指名獲得`);
+      }
+    }
+    if (wInYear === 44 && typeof finalizeGraduationForYear === 'function') {
+      const gr = finalizeGraduationForYear(yNum, { silent: true, state });
+      if (gr && gr.graduateIds && gr.graduateIds.length > 0) {
+        prevActions.push(`🌸 【${yNum}年目卒業式】卒業生${gr.graduateIds.length}名の進路が確定`);
+      }
+    }
+  };
+
   // スキップ開始週そのものに未実施の大会・固定イベント・季節イベントがある場合は素通り扱いで自動確定
   simulateSkippedPrefTournamentWeek(state.weekIndex, statTotalsById, learnedById, prevActions, handleSkippedRetire);
   const startWeekEvent = getScheduledEventForWeek(state.weekIndex % 48, state);
@@ -975,6 +997,10 @@ function executeSkipToTargetWeek(targetWeekIndex, destLabel, opts) {
   const startSeasonalRes = runSeasonalEventForWeek(state.weekIndex, { silent: true, statTotalsById, learnedById });
   if (startSeasonalRes && startSeasonalRes.summaryLine) {
     prevActions.push(startSeasonalRes.summaryLine);
+  }
+  handleSkippedGraduateMilestones(state.weekIndex);
+  if (typeof maybeTriggerHomecomingEvent === 'function') {
+    maybeTriggerHomecomingEvent(state.weekIndex, state);
   }
 
   for (let step = 0; step < weeksSkipped; step++) {
@@ -1033,6 +1059,10 @@ function executeSkipToTargetWeek(targetWeekIndex, destLabel, opts) {
         if (passedSeasonal && passedSeasonal.summaryLine) {
           prevActions.push(passedSeasonal.summaryLine);
         }
+        handleSkippedGraduateMilestones(state.weekIndex);
+        if (typeof maybeTriggerHomecomingEvent === 'function') {
+          maybeTriggerHomecomingEvent(state.weekIndex, state);
+        }
       }
       if ((state.weekIndex % 4) === 0 || state.weekIndex === targetWeekIndex) {
         recordAllPlayersGrowthSnapshot(state, state.weekIndex);
@@ -1059,7 +1089,7 @@ function executeSkipToTargetWeek(targetWeekIndex, destLabel, opts) {
     const newC = typeof oldC === 'number' ? getPlayerCondition(p) : oldC;
     if (typeof oldC === 'number' && newC !== oldC) {
       const info = CONDITION_LEVELS[newC];
-      condChanges.push({ name: p.name, label: info.label, arrow: info.arrow, color: info.color });
+      condChanges.push({ name: p.name, condId: newC, label: info.label, arrow: info.arrow, color: info.color });
     }
   });
 
@@ -1071,6 +1101,9 @@ function executeSkipToTargetWeek(targetWeekIndex, destLabel, opts) {
 
   const nextWeekLabel = getCalendarLabel(state.weekIndex);
   if (crossesNewYear) {
+    if (typeof finalizeGraduationForYear === 'function' && nextYearNum > 1) {
+      finalizeGraduationForYear(nextYearNum - 1, { silent: true, state });
+    }
     addLog(`${nextWeekLabel}まで進行（今月をスキップ・${weeksSkipped}週間経過）。新年度へ進みます！`, 'event');
     state.pendingWeekReport = null;
     state.pendingNewYearReport = buildNewYearReportPlan(nextYearNum);
@@ -1086,16 +1119,23 @@ function executeSkipToTargetWeek(targetWeekIndex, destLabel, opts) {
   const landingTournInfo = getPrefTournamentWeekInfo(state.weekIndex, state);
   const landingEv = landingTournInfo ? null : getScheduledEventForWeek(state.weekIndex % 48, state);
   const landingSeasonal = (!landingTournInfo && !landingEv) ? getSeasonalEventDefForWeek(state.weekIndex % 48) : null;
-  const landingTrigger = landingEv ? { oppName: landingEv.oppName, oppPower: landingEv.oppPower, eventId: landingEv.eventId } : null;
+  const landingWInYear = state.weekIndex % 48;
+  const landingYearNum = Math.floor(state.weekIndex / 48) + 1;
+  const hasGradForLanding = Array.isArray(state.graduates) && state.graduates.some(g => g && g.gradYear === landingYearNum);
+  const landingTrigger = null;
   const landingSchedText = (landingTournInfo && landingTournInfo.match)
     ? `${destLabel}に到達！【${landingTournInfo.eventName} ${landingTournInfo.match.roundLabel}】が控えています！ホームの大会ボタンから試合を始めましょう。`
     : landingEv
       ? `${destLabel}に到達！${landingEv.scheduleText}`
       : landingSeasonal
         ? `${destLabel}に到達！${landingSeasonal.scheduleNotice}`
-        : (isMarchEnd
-          ? '3月第4週に到達しました。この週を終えると新年度（進級・入部）へ進みます。'
-          : `${destLabel}に到達しました。平日は自動練習が進行し、土日に4回行動できます。`);
+        : (landingWInYear === 42 && hasGradForLanding)
+          ? `${destLabel}に到達！📣【プロ野球ドラフト会議】の発表があります！（OKで確認）`
+          : (landingWInYear === 44 && hasGradForLanding)
+            ? `${destLabel}に到達！🌸【卒業式】が執り行われます！（OKで卒業生を見送りましょう）`
+            : (isMarchEnd
+              ? '3月第4週に到達しました。この週を終えると新年度（進級・入部）へ進みます。'
+              : `${destLabel}に到達しました。平日は自動練習が進行し、土日に4回行動できます。`);
   state.pendingWeekReport = {
     prevWeekLabel,
     nextWeekLabel,

@@ -20,6 +20,11 @@ function getNextPlayerId(players) {
   (players || []).forEach(p => {
     if (p && typeof p.id === 'number' && p.id > maxId) maxId = p.id;
   });
+  if (typeof state !== 'undefined' && state && Array.isArray(state.graduates)) {
+    state.graduates.forEach(g => {
+      if (g && typeof g.id === 'number' && g.id > maxId) maxId = g.id;
+    });
+  }
   return maxId + 1;
 }
 
@@ -95,7 +100,7 @@ function buildCommittedFreshman(c, id) {
     pos: c.pos || (isPit ? '投' : '遊'),
     role: isPit ? 'pitcher' : 'fielder',
     personality: c.personality || '真面目',
-    condition: DEFAULT_CONDITION,
+    condition: rollInitialCondition(),
     affection: COMMITTED_FRESHMAN_AFFECTION,
     abilities: {},
     hair: c.hair || 'bob',
@@ -200,7 +205,7 @@ function generateAutoFreshman(id, pos, trendId, usedNames) {
     pos,
     role: isPit ? 'pitcher' : 'fielder',
     personality: AUTO_FRESHMAN_PERSONALITIES[Math.floor(Math.random() * AUTO_FRESHMAN_PERSONALITIES.length)],
-    condition: DEFAULT_CONDITION,
+    condition: rollInitialCondition(),
     affection: DEFAULT_PLAYER_AFFECTION,
     abilities: {},
     hair: AUTO_FRESHMAN_HAIRS[Math.floor(Math.random() * AUTO_FRESHMAN_HAIRS.length)],
@@ -270,10 +275,182 @@ function generateAutoFreshman(id, pos, trendId, usedNames) {
   return p;
 }
 
+// =========================================================================
+// === Ver1.8.2 学校の格 昇格・降格判定 & 既存セーブ遡及適用 ===
+// =========================================================================
+const RANK_EVAL_PREF_IDS = ['spring_pref', 'summer_pref', 'autumn_pref'];
+const RANK_EVAL_NAT_IDS = ['koshien', 'senbatsu'];
+
+function hasYearlyArchiveRecord(yEntry) {
+  if (!yEntry || typeof yEntry !== 'object') return false;
+  const ts = yEntry.teamStats || {};
+  if ((ts.games || 0) > 0 || (ts.officialWins || 0) > 0 || (ts.officialLosses || 0) > 0) {
+    return true;
+  }
+  const t = yEntry.tournaments || {};
+  return Object.keys(t).some(k => t[k] && typeof t[k] === 'object' && Boolean(t[k].status));
+}
+
+function hasYearOfficialWin(yEntry) {
+  if (!yEntry || typeof yEntry !== 'object') return false;
+  const ts = yEntry.teamStats || {};
+  if ((ts.officialWins || 0) > 0) return true;
+  const t = yEntry.tournaments || {};
+  return RANK_EVAL_PREF_IDS.concat(RANK_EVAL_NAT_IDS).some(id => {
+    const rec = t[id];
+    if (!rec || !rec.status || rec.status === 'dnq') return false;
+    if (rec.status === 'won') return true;
+    if (rec.status === 'active' && (rec.round || 0) >= 1) return true;
+    if (rec.status === 'eliminated' && (rec.round || 0) >= 2 && RANK_EVAL_PREF_IDS.includes(id)) return true;
+    if ((rec.stageRank || 0) >= 2 && RANK_EVAL_PREF_IDS.includes(id)) return true;
+    return false;
+  });
+}
+
+function hasYearPrefBest4OrBetter(yEntry) {
+  if (!yEntry || typeof yEntry !== 'object' || !yEntry.tournaments) return false;
+  return RANK_EVAL_PREF_IDS.some(id => {
+    const rec = yEntry.tournaments[id];
+    if (!rec || !rec.status || rec.status === 'dnq') return false;
+    if (rec.status === 'won') return true;
+    if (rec.status === 'eliminated' && (rec.round || 0) >= 4) return true;
+    if (rec.status === 'active' && (rec.round || 0) >= 3) return true;
+    if ((rec.stageRank || 0) >= 4) return true;
+    return /優勝|準優勝|ベスト4|準決勝|決勝進出/.test(String(rec.label || ''));
+  });
+}
+
+function hasYearNationalAppearance(yEntry) {
+  if (!yEntry || typeof yEntry !== 'object' || !yEntry.tournaments) return false;
+  const t = yEntry.tournaments;
+  if (RANK_EVAL_NAT_IDS.some(id => t[id] && t[id].status && t[id].status !== 'dnq')) {
+    return true;
+  }
+  if (t.summer_pref && t.summer_pref.status === 'won') return true;
+  if (t.autumn_pref && t.autumn_pref.status === 'won') return true;
+  return false;
+}
+
+function hasYearNationalBest4OrBetter(yEntry) {
+  if (!yEntry || typeof yEntry !== 'object' || !yEntry.tournaments) return false;
+  return RANK_EVAL_NAT_IDS.some(id => {
+    const rec = yEntry.tournaments[id];
+    if (!rec || !rec.status || rec.status === 'dnq') return false;
+    if (rec.status === 'won') return true;
+    if (rec.status === 'eliminated' && (rec.round || 0) >= 5) return true;
+    if (rec.status === 'active' && (rec.round || 0) >= 4) return true;
+    if ((rec.stageRank || 0) >= 5) return true;
+    return /全国制覇|優勝|準優勝|ベスト4|準決勝|決勝進出/.test(String(rec.label || ''));
+  });
+}
+
+function allYearPrefFirstRoundLoss(yEntry) {
+  if (!yEntry || typeof yEntry !== 'object' || !yEntry.tournaments) return false;
+  const prefRecs = RANK_EVAL_PREF_IDS
+    .map(id => yEntry.tournaments[id])
+    .filter(rec => rec && rec.status && rec.status !== 'dnq');
+  if (prefRecs.length === 0) return false;
+  return prefRecs.every(rec =>
+    rec.status === 'eliminated' && (
+      (rec.round || 0) === 1 ||
+      (rec.stageRank || 0) === 1 ||
+      /1回戦敗退/.test(String(rec.label || ''))
+    )
+  );
+}
+
+function evaluateSchoolRankForYear(currentRank, yEntry, opts) {
+  const curIdxRaw = SCHOOL_RANKS.findIndex(r => r.key === currentRank);
+  const curIdx = curIdxRaw >= 0 ? curIdxRaw : 0;
+  const prevRank = SCHOOL_RANKS[curIdx].key;
+  const promoteOnly = Boolean(opts && opts.promoteOnly);
+
+  if (!hasYearlyArchiveRecord(yEntry)) {
+    return { prevRank, nextRank: prevRank, direction: 'stay', reason: '' };
+  }
+
+  // 昇格判定（1年度につき最大1段階まで）
+  if (curIdx === 0 && hasYearOfficialWin(yEntry)) {
+    return { prevRank, nextRank: SCHOOL_RANKS[1].key, direction: 'up', reason: '公式戦1勝以上を達成' };
+  }
+  if (curIdx === 1 && hasYearPrefBest4OrBetter(yEntry)) {
+    return { prevRank, nextRank: SCHOOL_RANKS[2].key, direction: 'up', reason: '県大会ベスト4以上を達成' };
+  }
+  if (curIdx === 2 && hasYearNationalAppearance(yEntry)) {
+    return { prevRank, nextRank: SCHOOL_RANKS[3].key, direction: 'up', reason: '全国大会出場を達成' };
+  }
+  if (curIdx === 3 && hasYearNationalBest4OrBetter(yEntry)) {
+    return { prevRank, nextRank: SCHOOL_RANKS[4].key, direction: 'up', reason: '全国大会ベスト4以上を達成' };
+  }
+
+  // 降格判定（弱小より下には下がらない・遡及適用時は降格なし）
+  if (!promoteOnly && curIdx > 0) {
+    const noOfficialWin = !hasYearOfficialWin(yEntry);
+    const allPrefFirstOut = allYearPrefFirstRoundLoss(yEntry);
+    if (noOfficialWin || allPrefFirstOut) {
+      const reason = (noOfficialWin && allPrefFirstOut)
+        ? '公式戦未勝利（県大会すべて初戦敗退）'
+        : (noOfficialWin ? '公式戦未勝利' : '県大会すべて初戦敗退');
+      return { prevRank, nextRank: SCHOOL_RANKS[curIdx - 1].key, direction: 'down', reason };
+    }
+  }
+
+  return { prevRank, nextRank: prevRank, direction: 'stay', reason: '' };
+}
+
+function applyRetroactiveSchoolRankUpgrade(st) {
+  if (!st || typeof st !== 'object') return null;
+  const currentYear = Math.floor((st.weekIndex || 0) / 48) + 1;
+  const maxPastYear = (st.pendingNewYearReport && typeof st.pendingNewYearReport.newYear === 'number')
+    ? (st.pendingNewYearReport.newYear - 2)
+    : (currentYear - 1);
+  if (maxPastYear < 1 || !st.yearlyHistory || typeof st.yearlyHistory !== 'object') {
+    return null;
+  }
+
+  const pastYears = Object.keys(st.yearlyHistory)
+    .map(Number)
+    .filter(y => Number.isFinite(y) && y >= 1 && y <= maxPastYear)
+    .sort((a, b) => a - b);
+
+  if (pastYears.length === 0) return null;
+
+  const startRank = VALID_SCHOOL_RANKS.includes(st.schoolRank) ? st.schoolRank : '弱小';
+  let curRank = startRank;
+  const steps = [];
+
+  pastYears.forEach(y => {
+    const yEntry = st.yearlyHistory[y];
+    if (!hasYearlyArchiveRecord(yEntry)) return;
+    const res = evaluateSchoolRankForYear(curRank, yEntry, { promoteOnly: true });
+    if (res.direction === 'up' && res.nextRank !== curRank) {
+      steps.push({ year: y, from: curRank, to: res.nextRank, reason: res.reason });
+      curRank = res.nextRank;
+    }
+  });
+
+  if (steps.length > 0 && curRank !== startRank) {
+    st.schoolRank = curRank;
+    const notice = {
+      prevRank: startRank,
+      nextRank: curRank,
+      steps
+    };
+    st.pendingRankRetroNotice = notice;
+    return notice;
+  }
+  return null;
+}
+
 function buildNewYearReportPlan(newYear) {
   const remaining = state.players.filter(p => p.grade < 3);
   const usedNames = new Set(remaining.map(p => p.name));
   let nextId = getNextPlayerId(state.players);
+
+  const endedYear = Math.max(1, (newYear || 2) - 1);
+  const endedYearEntry = (state.yearlyHistory && state.yearlyHistory[endedYear]) || null;
+  const rankEval = evaluateSchoolRankForYear(state.schoolRank, endedYearEntry, { promoteOnly: false });
+  const nextSchoolRank = rankEval.nextRank;
 
   const committedRaw = collectCommittedScoutsForNewYear();
   const committedIncoming = committedRaw.map(c => {
@@ -282,7 +459,7 @@ function buildNewYearReportPlan(newYear) {
     return p;
   });
 
-  const rankInfo = getSchoolRankInfo(state.schoolRank);
+  const rankInfo = getSchoolRankInfo(nextSchoolRank);
   const totalFreshmen = rankInfo ? rankInfo.freshmenCount : 6;
   const autoCount = Math.max(0, totalFreshmen - committedIncoming.length);
   const homePref = state.homePref || state.scoutPref || '千葉';
@@ -292,7 +469,16 @@ function buildNewYearReportPlan(newYear) {
 
   return {
     newYear,
-    schoolRank: state.schoolRank,
+    endedYear,
+    prevSchoolRank: rankEval.prevRank,
+    schoolRank: nextSchoolRank,
+    rankChange: {
+      prevRank: rankEval.prevRank,
+      nextRank: rankEval.nextRank,
+      direction: rankEval.direction,
+      reason: rankEval.reason,
+      endedYear
+    },
     totalFreshmen,
     homePref,
     trendId,
@@ -411,7 +597,14 @@ function applyNewYearTransition(plan) {
   if (plan.newYear > 1) {
     syncPlayersSnapshotToYearHistory(state, plan.newYear - 1);
   }
-  const removedIdSet = new Set(state.players.filter(p => p.grade >= 3).map(p => p.id));
+  const leftoverThirds = state.players.filter(p => p.grade >= 3);
+  if (leftoverThirds.length > 0 && typeof archiveRetiringPlayersAsGraduates === 'function') {
+    archiveRetiringPlayersAsGraduates(leftoverThirds, state, '3年生卒業');
+  }
+  if (plan.newYear > 1 && typeof finalizeGraduationForYear === 'function') {
+    finalizeGraduationForYear(plan.newYear - 1, { silent: true, state });
+  }
+  const removedIdSet = new Set(leftoverThirds.map(p => p.id));
 
   // 1. 1〜2年生の進級（3年生は夏の大会後に退部済み）
   const promoted = state.players
@@ -430,7 +623,9 @@ function applyNewYearTransition(plan) {
     const clone = JSON.parse(JSON.stringify(np));
     clone.id = nextId++;
     clone.grade = 1;
-    clone.condition = DEFAULT_CONDITION;
+    clone.condition = (typeof clone.condition === 'number' && clone.condition >= 0 && clone.condition <= 4)
+      ? Math.floor(clone.condition)
+      : rollInitialCondition();
     ensurePlayerAffection(clone);
     ensurePlayerAbilities(clone);
     ensurePlayerMemoAndGrowth(clone);
@@ -444,7 +639,10 @@ function applyNewYearTransition(plan) {
   // 3. 念のためオーダー整合性を確認
   rebuildLineupAfterGraduation(removedIdSet);
 
-  // 4. スカウト候補・流行・訪問済みマーク・内定人数・年間大会出場フラグを新年度リセット
+  // 4. 学校の格の反映とスカウト候補・流行・訪問済みマーク・内定人数・年間大会出場フラグの新年度リセット
+  if (plan.schoolRank && VALID_SCHOOL_RANKS.includes(plan.schoolRank)) {
+    state.schoolRank = plan.schoolRank;
+  }
   state.scoutYear = plan.newYear;
   state.prefectureTrends = generatePrefectureTrends();
   state.scoutVisitedPrefs = [];
@@ -457,6 +655,8 @@ function applyNewYearTransition(plan) {
   state.pendingNewYearReport = null;
   state.pendingWeekReport = null;
   state.pendingSeasonalEvent = null;
+  state.pendingDraftReport = null;
+  state.pendingGraduationCeremony = null;
   state.pendingPracticeOpp = null;
   state.subMode = null;
   ensureYearHistoryEntry(state, plan.newYear);
@@ -464,7 +664,20 @@ function applyNewYearTransition(plan) {
   recordAllPlayersGrowthSnapshot(state, state.weekIndex);
   state.awardsSelectedYear = plan.newYear;
 
+  if (plan.rankChange && plan.rankChange.direction === 'up') {
+    const prevLbl = getSchoolRankInfo(plan.rankChange.prevRank).label;
+    const nextLbl = getSchoolRankInfo(plan.rankChange.nextRank).label;
+    addLog(`🏆 学校の格が上がりました！ ${prevLbl} → ${nextLbl}（${plan.rankChange.reason}）`, 'good');
+  } else if (plan.rankChange && plan.rankChange.direction === 'down') {
+    const prevLbl = getSchoolRankInfo(plan.rankChange.prevRank).label;
+    const nextLbl = getSchoolRankInfo(plan.rankChange.nextRank).label;
+    addLog(`📉 学校の格が下がりました… ${prevLbl} → ${nextLbl}（${plan.rankChange.reason}）`, 'event');
+  }
+
   addLog(`🌸 ${plan.newYear}年目スタート！部員${promoted.length}名が進級し、新入生${newcomers.length}名（内定${(plan.committedIncoming || []).length}名・一般${(plan.autoIncoming || []).length}名）が入部！`, 'event');
+  if (typeof maybeTriggerHomecomingEvent === 'function') {
+    maybeTriggerHomecomingEvent(state.weekIndex, state);
+  }
   playTone(784, 0.14);
   saveState();
   switchTab('home');
@@ -520,7 +733,7 @@ function hasPlayedFixedEventThisWeek(eventDef, actions) {
 }
 
 function openProgressSkipConfirm(mode) {
-  if (isMatchModeActive() || state.pendingNewYearReport || state.pendingRetireReport || state.pendingSeasonalEvent || (Array.isArray(state.pendingAwakenings) && state.pendingAwakenings.length > 0)) return;
+  if (isMatchModeActive() || state.pendingNewYearReport || state.pendingRetireReport || state.pendingSeasonalEvent || state.pendingAdvisorWeekNotice || state.pendingDraftReport || state.pendingGraduationCeremony || state.pendingHomecoming || (Array.isArray(state.pendingAwakenings) && state.pendingAwakenings.length > 0)) return;
   const dest = PROGRESS_SKIP_DESTINATIONS[mode];
   if (mode !== 'week' && mode !== 'month') {
     if (!dest || isAtOrPastSkipTarget(state.weekIndex, dest.targetWeekInYear)) return;

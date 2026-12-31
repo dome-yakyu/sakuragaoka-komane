@@ -87,22 +87,26 @@ function renderPlayerModalMiniHeroHTML(p, isOpponent) {
   const handStr = `${p.throwHand || '右'}投${p.batHand || '右'}打`;
   const ovrVal = getPlayerOverall(p);
   const ovrRank = getRank(ovrVal);
+  const gradeLabel = p.isGraduate ? `${p.gradYear || '-'}年目卒業生` : `${p.grade}年`;
   return `
     <div class="pmodal-mini-hero">
       ${renderAvatarSVG({ ...p, id: 0 }, 40)}
       <div style="flex:1; min-width:0;">
         <div style="display:flex; align-items:center; flex-wrap:wrap; gap: var(--space-1);">
           <span style="font-size:14px; font-weight:900; color:#ffffff;">${escapeHtmlText(p.name)}</span>
-          <span style="font-size: var(--text-caption); font-weight:800; color:#e2e8f0;">${p.grade}年</span>
+          <span style="font-size: var(--text-caption); font-weight:800; color:#e2e8f0;">${gradeLabel}</span>
           <span style="font-size: var(--text-caption); font-weight:900; color:#fde68a; background:rgba(0,0,0,0.28); padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm);">総合 ${formatRankVal(ovrRank, ovrVal)}</span>
         </div>
-        <div style="font-size: var(--text-caption); color:#cbd5e1; margin-top: var(--space-1);">${fullPos}　${handStr}　性格：${escapeHtmlText(p.personality || '')}${isOpponent ? '・相手/候補' : ''}</div>
+        <div style="font-size: var(--text-caption); color:#cbd5e1; margin-top: var(--space-1);">${fullPos}　${handStr}　性格：${escapeHtmlText(p.personality || '')}${isOpponent ? '・相手/候補' : (p.isGraduate && p.career ? `・${escapeHtmlText(p.career.title)}` : '')}</div>
       </div>
     </div>
   `;
 }
 
 function collectPlayerCareerStats(p, st) {
+  if (p && p.isGraduate && p.careerStatsSnapshot && Array.isArray(p.careerStatsSnapshot.rows)) {
+    return p.careerStatsSnapshot;
+  }
   const s = st || (typeof state !== 'undefined' ? state : null);
   const rows = [];
   const isPit = p.role === 'pitcher';

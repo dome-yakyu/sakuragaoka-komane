@@ -1,9 +1,134 @@
 function renderRoster() {
+  const graduates = Array.isArray(state.graduates) ? state.graduates : [];
+  const viewMode = state.rosterViewMode === 'graduates' ? 'graduates' : 'active';
   const sortVal = VALID_ROSTER_SORTS.includes(state.rosterSort) ? state.rosterSort : 'grade';
   const gradeVal = VALID_ROSTER_GRADES.includes(String(state.rosterFilterGrade)) ? String(state.rosterFilterGrade) : 'all';
   const posVal = VALID_ROSTER_POS.includes(state.rosterFilterPos) ? state.rosterFilterPos : 'all';
 
+  const modeBarHtml = `
+    <div class="roster-mode-bar" role="tablist" aria-label="名簿切替">
+      <button type="button" class="roster-mode-btn ${viewMode === 'active' ? 'active' : ''}" data-rmode="active" role="tab" aria-selected="${viewMode === 'active'}">⚾ 現役部員（${state.players.length}名）</button>
+      <button type="button" class="roster-mode-btn ${viewMode === 'graduates' ? 'active' : ''}" data-rmode="graduates" role="tab" aria-selected="${viewMode === 'graduates'}">🎓 卒業生名簿（${graduates.length}名）</button>
+    </div>
+  `;
+
   const ctrlEl = document.getElementById('roster-controls');
+  const listEl = document.getElementById('roster-list');
+  const countTag = document.getElementById('roster-count-tag');
+
+  if (viewMode === 'graduates') {
+    const years = Array.from(new Set(graduates.map(g => g && g.gradYear).filter(Boolean))).sort((a, b) => b - a);
+    let yearVal = String(state.graduateFilterYear || 'all');
+    if (yearVal !== 'all' && !years.map(String).includes(yearVal)) {
+      yearVal = 'all';
+      state.graduateFilterYear = 'all';
+    }
+    if (ctrlEl) {
+      const yearChips = [
+        { id: 'all', label: '全年度' },
+        ...years.map(y => ({ id: String(y), label: `${y}年目卒` }))
+      ];
+      ctrlEl.innerHTML = `
+        ${modeBarHtml}
+        ${years.length > 0 ? `
+          <div class="roster-filter-row roster-filter-row--grad-year" role="group" aria-label="卒業年度フィルター">
+            ${yearChips.map(c => `<button type="button" class="roster-chip ${yearVal === c.id ? 'active' : ''}" data-gyear="${c.id}" aria-pressed="${yearVal === c.id}">${c.label}</button>`).join('')}
+          </div>
+        ` : ''}
+      `;
+      ctrlEl.querySelectorAll('[data-rmode]').forEach(b => {
+        b.addEventListener('click', () => {
+          state.rosterViewMode = b.dataset.rmode === 'graduates' ? 'graduates' : 'active';
+          playSelectSE();
+          saveState();
+          renderRoster();
+        });
+      });
+      ctrlEl.querySelectorAll('[data-gyear]').forEach(b => {
+        b.addEventListener('click', () => {
+          state.graduateFilterYear = b.dataset.gyear || 'all';
+          playSelectSE();
+          saveState();
+          renderRoster();
+        });
+      });
+    }
+
+    const filteredGrads = graduates.filter(g => {
+      if (!g) return false;
+      if (yearVal !== 'all' && String(g.gradYear) !== yearVal) return false;
+      return true;
+    }).sort((a, b) => ((b.gradYear || 0) - (a.gradYear || 0)) || (getPlayerOverall(b) - getPlayerOverall(a)));
+
+    if (countTag) {
+      countTag.textContent = yearVal !== 'all'
+        ? `${filteredGrads.length}名／${graduates.length}名`
+        : `卒業生 ${graduates.length}名`;
+    }
+
+    if (filteredGrads.length === 0) {
+      listEl.innerHTML = `<div class="roster-empty">${graduates.length === 0
+        ? 'まだ卒業生はいません。<br>3年生が退部・卒業すると、成績やメモごとここに保存されます。'
+        : '該当する年度の卒業生がいません。'}</div>`;
+      return;
+    }
+
+    listEl.innerHTML = filteredGrads.map((g, idx) => {
+      const ovr = getPlayerOverall(g);
+      const r = getRank(ovr);
+      const isPit = g.role === 'pitcher';
+      const posLabel = isPit ? '投手' : (POS_FULL_NAME[g.pos] || g.pos);
+      const career = g.careerConfirmed && g.career ? g.career : null;
+      const careerBadgeHtml = career
+        ? `<span class="grad-career-chip ${career.badgeClass || ''}">${career.icon || '🎓'} ${escapeHtmlText(career.title)}</span>`
+        : (g.drafted
+          ? `<span class="grad-career-chip career-pro">⚾ プロ指名済（${escapeHtmlText(g.draftTeam || '')}）</span>`
+          : `<span class="grad-career-chip career-pending">🎓 進路未定（3月卒業式で決定）</span>`);
+      const statsHtml = isPit
+        ? `
+          <div><div class="lineup-stat-hdr">球速</div><div class="lineup-stat-val">${formatRankVal(getRank(g.velocity), Math.floor(g.velocity))}</div></div>
+          <div><div class="lineup-stat-hdr">制球</div><div class="lineup-stat-val">${formatRankVal(getRank(g.control), Math.floor(g.control))}</div></div>
+          <div><div class="lineup-stat-hdr">スタミナ</div><div class="lineup-stat-val">${formatRankVal(getRank(g.stamina), Math.floor(g.stamina))}</div></div>
+          <div><div class="lineup-stat-hdr">変化球</div><div class="lineup-stat-val">${formatRankVal(getPitchRank(g), `${getBreakingCount(g)}球種`)}</div></div>
+        `
+        : `
+          <div><div class="lineup-stat-hdr">ミート</div><div class="lineup-stat-val">${formatRankVal(getRank(g.meet), Math.floor(g.meet))}</div></div>
+          <div><div class="lineup-stat-hdr">パワー</div><div class="lineup-stat-val">${formatRankVal(getRank(g.power), Math.floor(g.power))}</div></div>
+          <div><div class="lineup-stat-hdr">走力</div><div class="lineup-stat-val">${formatRankVal(getRank(g.speed), Math.floor(g.speed))}</div></div>
+          <div><div class="lineup-stat-hdr">守備力</div><div class="lineup-stat-val">${formatRankVal(getRank(g.defense), Math.floor(g.defense))}</div></div>
+        `;
+      return `
+        <div class="${isPit ? 'starter-card' : 'lineup-row'} grad-roster-card tap-bounce" data-grad-id="${g.id}" data-grad-year="${g.gradYear || 1}" data-grad-idx="${idx}">
+          <div class="lineup-pos-col grad-pos-col">
+            <div class="lineup-pos-name">${posLabel}</div>
+            <div class="lineup-order-lbl">${g.gradYear || 1}年卒</div>
+          </div>
+          ${renderAvatarSVG({ ...g, id: 0 }, 42)}
+          <div class="lineup-main-col">
+            <div class="lineup-name-row" style="justify-content:flex-start; flex-wrap:wrap; gap: var(--space-1);">
+              <span class="lineup-player-name">${escapeHtmlText(g.name)}</span>
+              <span class="roster-overall-badge">総合 ${formatRankVal(r, ovr)}</span>
+              <span class="aff-mini-pill">♥${getPlayerAffection(g)}</span>
+            </div>
+            <div class="grad-career-row">${careerBadgeHtml}</div>
+            <div class="roster-stats-grid">
+              ${statsHtml}
+            </div>
+            ${renderAbilityChipsHTML(g, true)}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    listEl.querySelectorAll('[data-grad-id]').forEach(row => {
+      row.addEventListener('click', () => {
+        playSelectSE();
+        openGraduateModal(Number(row.dataset.gradId), Number(row.dataset.gradYear));
+      });
+    });
+    return;
+  }
+
   if (ctrlEl) {
     const sortBtns = [
       { id: 'grade', label: '学年順' },
@@ -21,6 +146,7 @@ function renderRoster() {
       ...['投', '捕', '一', '二', '三', '遊', '左', '中', '右'].map(x => ({ id: x, label: x }))
     ];
     ctrlEl.innerHTML = `
+      ${modeBarHtml}
       <div class="roster-sort-bar" role="group" aria-label="並び替え">
         ${sortBtns.map(b => `<button type="button" class="roster-sort-btn ${sortVal === b.id ? 'active' : ''}" data-rsort="${b.id}" aria-pressed="${sortVal === b.id}">${b.label}</button>`).join('')}
       </div>
@@ -31,6 +157,14 @@ function renderRoster() {
         ${posChips.map(c => `<button type="button" class="roster-chip ${posVal === c.id ? 'active' : ''}" data-rpos="${c.id}" aria-pressed="${posVal === c.id}">${c.label}</button>`).join('')}
       </div>
     `;
+    ctrlEl.querySelectorAll('[data-rmode]').forEach(b => {
+      b.addEventListener('click', () => {
+        state.rosterViewMode = b.dataset.rmode === 'graduates' ? 'graduates' : 'active';
+        playSelectSE();
+        saveState();
+        renderRoster();
+      });
+    });
     ctrlEl.querySelectorAll('[data-rsort]').forEach(b => {
       b.addEventListener('click', () => {
         state.rosterSort = b.dataset.rsort;
@@ -78,11 +212,12 @@ function renderRoster() {
     return (b.grade - a.grade) || (getPlayerOverall(b) - getPlayerOverall(a));
   });
 
-  document.getElementById('roster-count-tag').textContent = isFiltered
-    ? `${sorted.length}名／${state.players.length}名`
-    : `${state.players.length}名`;
+  if (countTag) {
+    countTag.textContent = isFiltered
+      ? `${sorted.length}名／${state.players.length}名`
+      : `${state.players.length}名`;
+  }
 
-  const listEl = document.getElementById('roster-list');
   if (sorted.length === 0) {
     listEl.innerHTML = '<div class="roster-empty">該当する部員がいません</div>';
     return;
@@ -107,7 +242,7 @@ function renderRoster() {
         <div><div class="lineup-stat-hdr">守備力</div><div class="lineup-stat-val">${formatRankVal(getRank(p.defense), Math.floor(p.defense))}</div></div>
       `;
     return `
-      <div class="${isPit ? 'starter-card' : 'lineup-row'} tap-bounce" data-pid="${p.id}">
+      <div class="${isPit ? 'starter-card' : 'lineup-row'} cond-card-lv-${getPlayerCondition(p)} tap-bounce" data-pid="${p.id}">
         <div class="lineup-pos-col">
           <div class="lineup-pos-name">${posLabel}</div>
           <div class="lineup-order-lbl">${p.grade}年</div>
@@ -115,7 +250,8 @@ function renderRoster() {
         ${renderAvatarSVG(p, 42)}
         <div class="lineup-main-col">
           <div class="lineup-name-row" style="justify-content:flex-start; flex-wrap:wrap; gap: var(--space-1);">
-            <span class="lineup-player-name">${p.name}${renderConditionArrowHTML(p)}</span>
+            <span class="lineup-player-name">${p.name}</span>
+            ${renderConditionArrowHTML(p)}
             <span class="roster-overall-badge">総合 ${formatRankVal(r, ovr)}</span>
             <span class="aff-mini-pill">♥${getPlayerAffection(p)}</span>
           </div>
@@ -136,6 +272,13 @@ function renderRoster() {
 function openModal(pid) {
   const p = state.players.find(x => x.id === pid);
   if (p) openPlayerObjectModal(p, false);
+}
+
+function openGraduateModal(gradId, gradYear) {
+  const grads = Array.isArray(state.graduates) ? state.graduates : [];
+  const g = grads.find(x => x && x.id === gradId && (!gradYear || x.gradYear === gradYear))
+    || grads.find(x => x && x.id === gradId);
+  if (g) openPlayerObjectModal(g, false);
 }
 
 function renderPitchCompass(owned) {
@@ -164,6 +307,7 @@ function renderPitchCompass(owned) {
 
 function openPlayerObjectModal(p, isOpponent) {
   ensurePlayerSubAndHands(p);
+  const isGrad = Boolean(p && p.isGraduate);
   const fullPos = POS_FULL_NAME[p.pos] || p.pos;
   const handStr = `${p.throwHand || '右'}投${p.batHand || '右'}打`;
   const ovrVal = getPlayerOverall(p);
@@ -211,7 +355,7 @@ function openPlayerObjectModal(p, isOpponent) {
       <div class="modal-aff-box">
         <div class="modal-aff-head">
           <span>♥ 好感度：${aff} / 100</span>
-          <span style="color:#fde68a;">試合能力 +${affBonus.toFixed(1)}</span>
+          <span style="color:#fde68a;">${isGrad ? '卒業時の絆' : `試合能力 +${affBonus.toFixed(1)}`}</span>
         </div>
         <div class="modal-aff-track">
           <div class="modal-aff-fill" style="width:${Math.max(0, Math.min(100, aff))}%"></div>
@@ -220,20 +364,52 @@ function openPlayerObjectModal(p, isOpponent) {
     `;
   }
 
+  let gradCareerBoxHtml = '';
+  if (isGrad) {
+    const c = p.careerConfirmed && p.career ? p.career : null;
+    if (c) {
+      gradCareerBoxHtml = `
+        <div class="pmodal-grad-career-box ${c.badgeClass || ''}">
+          <div class="pmodal-grad-career-title">${c.icon || '🎓'} 進路：${escapeHtmlText(c.title)}</div>
+          ${c.detail ? `<div class="pmodal-grad-career-detail">${escapeHtmlText(c.detail)}</div>` : ''}
+        </div>
+      `;
+    } else if (p.drafted) {
+      gradCareerBoxHtml = `
+        <div class="pmodal-grad-career-box career-pro">
+          <div class="pmodal-grad-career-title">⚾ ドラフト指名済：${escapeHtmlText(p.draftTeam || '')}（${escapeHtmlText(p.draftRound || '指名')}）</div>
+          <div class="pmodal-grad-career-detail">3月の卒業式で正式に進路が確定します</div>
+        </div>
+      `;
+    } else {
+      gradCareerBoxHtml = `
+        <div class="pmodal-grad-career-box career-pending">
+          <div class="pmodal-grad-career-title">🎓 進路：未定（3月の卒業式で確定）</div>
+          <div class="pmodal-grad-career-detail">2月にドラフト会議、3月の卒業式で進路が決まります</div>
+        </div>
+      `;
+    }
+  }
+
+  const gradeBadgeHtml = isGrad
+    ? `<span class="pmodal-grad-tag">🌸 ${p.gradYear || 1}年目卒業生</span>`
+    : `<span style="font-size:12px; font-weight:800; color:#e2e8f0;">${p.grade}年</span>`;
+
   barsEl.innerHTML = `
     <div class="modal-hero-card">
       <div class="modal-hero-top">
         ${renderAvatarSVG({ ...p, id: 0 }, 58)}
         <div style="flex:1; min-width:0;">
           <div style="display:flex; align-items:center; flex-wrap:wrap; gap: var(--space-2); margin-bottom: var(--space-1);">
-            <span style="font-size:16px; font-weight:900; color:#ffffff;">${p.name}</span>
-            <span style="font-size:12px; font-weight:800; color:#e2e8f0;">${p.grade}年</span>
+            <span style="font-size:16px; font-weight:900; color:#ffffff;">${escapeHtmlText(p.name)}</span>
+            ${gradeBadgeHtml}
             <span style="font-size:12px; font-weight:900; color:#fde68a; background:rgba(0,0,0,0.28); padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm);">総合 ${formatRankVal(ovrRank, ovrVal)}</span>
           </div>
-          <div style="font-size: var(--text-caption); color:#cbd5e1;">${fullPos}　${handStr}　性格：${p.personality}${isOpponent ? '・相手/候補' : ''}</div>
-          ${!isOpponent && typeof p.condition === 'number' ? `<div style="font-size:12px; font-weight:800; color:#f8fafc; margin-top: var(--space-1);">調子：${getConditionInfo(p).label}${renderConditionArrowHTML(p)}</div>` : ''}
+          <div style="font-size: var(--text-caption); color:#cbd5e1;">${fullPos}　${handStr}　性格：${p.personality}${isGrad && p.enrolledYears ? `　在籍：${p.enrolledYears}` : ''}${isOpponent ? '・相手/候補' : ''}</div>
+          ${!isOpponent && !isGrad && typeof p.condition === 'number' ? `<div style="display:flex; align-items:center; gap: var(--space-2); font-size:12px; font-weight:800; color:#f8fafc; margin-top: var(--space-1);"><span>調子：</span>${renderConditionBadgeHTML(p, { large: true })}</div>` : ''}
         </div>
       </div>
+      ${gradCareerBoxHtml}
       ${affectionBoxHtml}
       <div class="modal-stat-grid">${statGridHtml}</div>
     </div>
@@ -252,13 +428,13 @@ function openPlayerObjectModal(p, isOpponent) {
               </div>
             `).join('')}
           </div>`
-        : `<div style="font-size: var(--text-caption); color:var(--text-muted);">なし${!isOpponent ? '（合宿・公式戦・季節イベントで獲得）' : ''}</div>`
+        : `<div style="font-size: var(--text-caption); color:var(--text-muted);">なし${!isOpponent && !isGrad ? '（合宿・公式戦・季節イベントで獲得）' : ''}</div>`
       }
     </div>
   `;
 
   let seasonRecHtml = '';
-  if (!isOpponent && p.id > 0 && state.yearlyHistory) {
+  if (!isOpponent && !isGrad && p.id > 0 && state.yearlyHistory) {
     const curYear = Math.floor((state.weekIndex || 0) / 48) + 1;
     const yEntry = state.yearlyHistory[curYear];
     const rec = yEntry && yEntry.playerRecords ? yEntry.playerRecords[p.id] : null;
@@ -358,7 +534,12 @@ function renderWeekTransition() {
         <div class="report-sec-title">選手の調子変化</div>
         <div style="max-height:110px; overflow-y:auto;">${
           Array.isArray(rep.condChanges) && rep.condChanges.length > 0
-            ? rep.condChanges.map(c => `<div class="growth-row"><span style="font-weight:800; color:var(--navy);">${c.name}</span><span class="cond-change-badge">調子<span style="color:${c.color}; font-weight:900;">${c.arrow}</span>${c.label}</span></div>`).join('')
+            ? rep.condChanges.map(c => {
+                const lv = typeof c.condId === 'number'
+                  ? c.condId
+                  : Math.max(0, CONDITION_LEVELS.findIndex(x => x.label === c.label));
+                return `<div class="growth-row"><span style="font-weight:800; color:var(--navy);">${c.name}</span>${renderConditionBadgeHTML(lv, { compact: true })}</div>`;
+              }).join('')
             : '<div style="font-size: var(--text-caption); color:var(--text-muted);">今週は調子の変化はありませんでした</div>'
         }</div>
       </div>
@@ -369,8 +550,26 @@ function renderWeekTransition() {
     const trig = rep.triggerMatch;
     state.pendingWeekReport = null;
     playSelectSE();
-    if (!trig && getSeasonalEventDefForWeek(state.weekIndex % 48) && state.lastSeasonalEventWeek !== state.weekIndex) {
-      runSeasonalEventForWeek(state.weekIndex, { silent: false });
+    if (!trig) {
+      const advNotice = (state.lastAdvisorNoticeWeek !== state.weekIndex && typeof buildAdvisorWeekNotice === 'function')
+        ? buildAdvisorWeekNotice(state.weekIndex, state)
+        : null;
+      if (advNotice) {
+        state.pendingAdvisorWeekNotice = advNotice;
+        state.lastAdvisorNoticeWeek = state.weekIndex;
+      } else if (getSeasonalEventDefForWeek(state.weekIndex % 48) && state.lastSeasonalEventWeek !== state.weekIndex) {
+        runSeasonalEventForWeek(state.weekIndex, { silent: false });
+      }
+      const curWInYear = state.weekIndex % 48;
+      const curYNum = Math.floor(state.weekIndex / 48) + 1;
+      if (curWInYear === 42 && typeof resolveDraftForYear === 'function') {
+        resolveDraftForYear(curYNum, { silent: false, state });
+      } else if (curWInYear === 44 && typeof finalizeGraduationForYear === 'function') {
+        finalizeGraduationForYear(curYNum, { silent: false, state });
+      }
+      if (typeof maybeTriggerHomecomingEvent === 'function') {
+        maybeTriggerHomecomingEvent(state.weekIndex, state);
+      }
     }
     saveState();
     renderWeekTransition();
@@ -465,13 +664,44 @@ function renderNewYearOverlay() {
     ? `<div class="ny-grid">${plan.autoIncoming.map(p => renderPreviewCard(p, p.personality || '')).join('')}</div>`
     : '<div style="font-size: var(--text-caption); color:var(--text-muted);">内定選手で入部枠が埋まりました</div>';
 
+  const rc = plan.rankChange || null;
+  const effRankKey = (plan.schoolRank && VALID_SCHOOL_RANKS.includes(plan.schoolRank)) ? plan.schoolRank : state.schoolRank;
+  const effRankInfo = getSchoolRankInfo(effRankKey);
+  let rankBannerHtml = '';
+  if (rc && (rc.direction === 'up' || rc.direction === 'down')) {
+    const prevInfo = getSchoolRankInfo(rc.prevRank);
+    const nextInfo = getSchoolRankInfo(rc.nextRank);
+    const isUp = rc.direction === 'up';
+    const headTxt = isUp
+      ? `🏆 学校の格が上がりました！ ${prevInfo.label} → ${nextInfo.label}`
+      : `📉 学校の格が下がりました ${prevInfo.label} → ${nextInfo.label}`;
+    rankBannerHtml = `
+      <div class="ny-rank-card ${isUp ? 'is-up' : 'is-down'}" id="ny-rank-change-card">
+        <div class="ny-rank-head">${headTxt}</div>
+        <div class="ny-rank-transition">
+          <span class="ny-rank-pill is-prev">${prevInfo.label}</span>
+          <span class="ny-rank-arrow" aria-hidden="true">→</span>
+          <span class="ny-rank-pill is-next">${nextInfo.label}</span>
+        </div>
+        <div class="ny-rank-reason">${rc.endedYear || Math.max(1, plan.newYear - 1)}年度実績：${escapeHtmlText(rc.reason || '')}</div>
+        <div class="ny-rank-perks">
+          <span class="ny-rank-perk-pill">入部 ${nextInfo.freshmenCount}名</span>
+          <span class="ny-rank-perk-pill">内定枠 ${getMaxScoutSlots(nextInfo.key)}人</span>
+          <span class="ny-rank-perk-pill">スカウト ${nextInfo.scopeLabel}</span>
+          <span class="ny-rank-perk-pill">設備Lv.${getFacilityLevel(nextInfo.key)}</span>
+        </div>
+      </div>
+    `;
+  }
+
   ov.innerHTML = `
     <div class="week-report-card">
       <div class="ny-banner">
         <div class="week-banner-sub">${escapeHtmlText(getMySchoolName(state))} 野球部</div>
         <div class="week-banner-main">🌸 ${plan.newYear}年目 新年度レポート</div>
-        <div class="ny-sub-pill">${plan.newYear}年4月 第1週 ／ 進級・新入生${plan.totalFreshmen}名（${plan.schoolRank || state.schoolRank}）</div>
+        <div class="ny-sub-pill">${plan.newYear}年4月 第1週 ／ 進級・新入生${plan.totalFreshmen}名（${effRankInfo.label}）</div>
       </div>
+      ${rankBannerHtml}
       <div class="report-sec">
         <div class="report-sec-title">内定で入部する選手（${(plan.committedIncoming || []).length}名）</div>
         ${commHtml}
@@ -489,7 +719,65 @@ function renderNewYearOverlay() {
   const btn = document.getElementById('btn-new-year-start');
   if (btn) {
     btn.addEventListener('click', () => runAfterTap(() => {
+      playSelectSE();
       applyNewYearTransition(state.pendingNewYearReport);
+    }));
+  }
+}
+
+function renderRankRetroOverlay() {
+  const ov = document.getElementById('rank-retro-overlay');
+  if (!ov) return;
+  const notice = state.pendingRankRetroNotice;
+  if (!notice || !titleScreenDismissed || !state.introDone || !state.schoolNameConfirmed || !state.advisorConfirmed) {
+    ov.classList.add('hidden');
+    return;
+  }
+  ov.classList.remove('hidden');
+  const prevInfo = getSchoolRankInfo(notice.prevRank);
+  const nextInfo = getSchoolRankInfo(notice.nextRank);
+  const stepsHtml = (Array.isArray(notice.steps) ? notice.steps : []).map(st => {
+    const fLbl = getSchoolRankInfo(st.from).label;
+    const tLbl = getSchoolRankInfo(st.to).label;
+    return `
+      <div class="rank-retro-step-row">
+        <strong>${st.year}年度</strong>：${fLbl} → <strong>${tLbl}</strong>（${escapeHtmlText(st.reason || '')}）
+      </div>
+    `;
+  }).join('');
+
+  ov.innerHTML = `
+    <div class="week-report-card">
+      <div class="ny-banner">
+        <div class="week-banner-sub">${escapeHtmlText(getMySchoolName(state))} 野球部</div>
+        <div class="week-banner-main">🏆 学校の格 遡及適用のお知らせ</div>
+      </div>
+      <div class="ny-rank-card is-up">
+        <div class="ny-rank-head">過去の戦績を反映し、学校の格が上がりました！</div>
+        <div class="ny-rank-transition">
+          <span class="ny-rank-pill is-prev">${prevInfo.label}</span>
+          <span class="ny-rank-arrow" aria-hidden="true">→</span>
+          <span class="ny-rank-pill is-next">${nextInfo.label}</span>
+        </div>
+        <div class="ny-rank-perks">
+          <span class="ny-rank-perk-pill">入部 ${nextInfo.freshmenCount}名</span>
+          <span class="ny-rank-perk-pill">内定枠 ${getMaxScoutSlots(nextInfo.key)}人</span>
+          <span class="ny-rank-perk-pill">スカウト ${nextInfo.scopeLabel}</span>
+          <span class="ny-rank-perk-pill">設備Lv.${getFacilityLevel(nextInfo.key)}</span>
+        </div>
+      </div>
+      ${stepsHtml ? `<div class="report-sec"><div class="report-sec-title">判定された過去年度の実績</div><div class="rank-retro-steps">${stepsHtml}</div></div>` : ''}
+      <button type="button" class="btn-3d-primary" id="btn-rank-retro-ok">確認して続ける</button>
+    </div>
+  `;
+  const okBtn = document.getElementById('btn-rank-retro-ok');
+  if (okBtn) {
+    okBtn.addEventListener('click', () => runAfterTap(() => {
+      playSelectSE();
+      addLog(`🏆 過去年度の戦績反映により、学校の格が ${prevInfo.label} → ${nextInfo.label} に上がりました！`, 'good');
+      state.pendingRankRetroNotice = null;
+      saveState();
+      renderAll();
     }));
   }
 }
@@ -549,8 +837,13 @@ function renderAll() {
   renderWeekTransition();
   renderNewYearOverlay();
   renderRetireOverlay();
+  renderAdvisorWeekNoticeOverlay();
   renderSeasonalEventOverlay();
   renderAwakeningOverlay();
+  renderDraftOverlay();
+  renderGraduationOverlay();
+  renderHomecomingOverlay();
+  renderRankRetroOverlay();
   renderHomePrefOverlay();
   renderAdvisorSelectOverlay();
   renderInitialSchoolNameOverlay();
@@ -755,6 +1048,10 @@ const skipWeekEl = document.getElementById('btn-skip-week');
 if (skipWeekEl) {
   skipWeekEl.addEventListener('click', () => openProgressSkipConfirm('week'));
 }
+const homeSkipEl = document.getElementById('btn-home-skip');
+if (homeSkipEl) {
+  homeSkipEl.addEventListener('click', () => openProgressSkipConfirm('week'));
+}
 const skipMonthEl = document.getElementById('btn-skip-month');
 if (skipMonthEl) {
   skipMonthEl.addEventListener('click', () => openProgressSkipConfirm('month'));
@@ -788,7 +1085,7 @@ document.getElementById('btn-progress-skip-yes').addEventListener('click', () =>
     }
     simulateSkippedPrefTournamentWeek(state.weekIndex, null, null, state.weekActions, handleWeekSkipRetire);
     const startWeekEvent = getScheduledEventForWeek(state.weekIndex % 48, state);
-    if (startWeekEvent && !hasPlayedFixedEventThisWeek(startWeekEvent, state.weekActions)) {
+    if (startWeekEvent && !isFixedTournamentWeekDone(state) && !hasPlayedFixedEventThisWeek(startWeekEvent, state.weekActions)) {
       const simRes = simulateSkippedFixedEventMatch(startWeekEvent, null, null);
       if (simRes && simRes.msg) state.weekActions.push(simRes.msg);
       if (simRes && simRes.triggersRetirement) {
@@ -802,6 +1099,16 @@ document.getElementById('btn-progress-skip-yes').addEventListener('click', () =>
           state.weekActions.push(`💐 ${startWeekEvent.eventName}の結果を受け、3年生${retiredCnt}名が退部（新チーム始動）`);
         }
       }
+    }
+    const skipWInYear = state.weekIndex % 48;
+    const skipYNum = Math.floor(state.weekIndex / 48) + 1;
+    if (skipWInYear === 42 && typeof resolveDraftForYear === 'function') {
+      resolveDraftForYear(skipYNum, { silent: true, state });
+    } else if (skipWInYear === 44 && typeof finalizeGraduationForYear === 'function') {
+      finalizeGraduationForYear(skipYNum, { silent: true, state });
+    }
+    if (typeof maybeTriggerHomecomingEvent === 'function') {
+      maybeTriggerHomecomingEvent(state.weekIndex, state);
     }
     state.weekActions.push('今週をスキップ');
     switchTab('home');
@@ -923,11 +1230,12 @@ document.addEventListener('click', e => {
   }
 }, true);
 
-// Audio unlock on first user interaction & background tab pause/resume
+// Audio unlock on first user interaction & clean background tab pause/resume
 const unlockBgmOnGesture = () => {
-  preloadSelectSE();
-  if (audioCtx && audioCtx.state === 'suspended') {
-    audioCtx.resume().catch(() => {});
+  if (typeof unlockAudioSystem === 'function') {
+    unlockAudioSystem();
+  } else {
+    preloadSelectSE();
   }
   if (!bgmUnlocked) {
     bgmUnlocked = true;
@@ -936,17 +1244,23 @@ const unlockBgmOnGesture = () => {
     syncBgmPlayback();
   }
 };
+document.addEventListener('touchstart', unlockBgmOnGesture, { passive: true });
 document.addEventListener('pointerdown', unlockBgmOnGesture, { passive: true });
 document.addEventListener('click', unlockBgmOnGesture, { passive: true });
 document.addEventListener('keydown', unlockBgmOnGesture, { passive: true });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
-    stopBgmLoop(true);
-  } else if (bgmUnlocked && state && state.bgmOn) {
-    if (audioCtx && audioCtx.state === 'suspended') {
-      audioCtx.resume().catch(() => {});
-    }
-    syncBgmPlayback();
+    handleAppAudioHide();
+  } else {
+    handleAppAudioShow();
+  }
+});
+window.addEventListener('pagehide', () => {
+  handleAppAudioHide();
+});
+window.addEventListener('pageshow', () => {
+  if (!document.hidden) {
+    handleAppAudioShow();
   }
 });
 

@@ -21,7 +21,7 @@ function createDefaultState() {
   const players = INITIAL_PLAYERS.map(p => {
     const copy = JSON.parse(JSON.stringify(p));
     ensurePlayerSubAndHands(copy);
-    copy.condition = DEFAULT_CONDITION;
+    copy.condition = rollInitialCondition();
     copy.affection = DEFAULT_PLAYER_AFFECTION;
     copy.abilities = {};
     return copy;
@@ -40,6 +40,8 @@ function createDefaultState() {
     coachResult: null,
     homePref: null,
     schoolRank: '弱小',
+    schoolRankRetroChecked: true,
+    pendingRankRetroNotice: null,
     scoutPref: '千葉',
     scoutYear: 1,
     prefectureTrends: generatePrefectureTrends(),
@@ -55,6 +57,8 @@ function createDefaultState() {
     fixedTournamentDoneWeek: null,
     lastSeasonalEventWeek: -1,
     pendingSeasonalEvent: null,
+    lastAdvisorNoticeWeek: -1,
+    pendingAdvisorWeekNotice: null,
     pendingAwakenings: [],
     pendingRetireReport: null,
     pendingWeekReport: null,
@@ -72,6 +76,16 @@ function createDefaultState() {
     rosterSort: 'grade',
     rosterFilterGrade: 'all',
     rosterFilterPos: 'all',
+    rosterViewMode: 'active',
+    graduateFilterYear: 'all',
+    graduates: [],
+    lastDraftYear: 0,
+    lastGraduationYear: 0,
+    pendingDraftReport: null,
+    pendingGraduationCeremony: null,
+    pendingHomecoming: null,
+    homecomingVisitedWindows: [],
+    lastHomecomingRollWeek: -1,
     match: null
   };
   ensureYearHistoryEntry(defState, 1);
@@ -208,6 +222,49 @@ function migrateState(parsed) {
     parsed.rosterFilterPos = 'all';
     parsed._migratedOnce = true;
   }
+  if (parsed.rosterViewMode !== 'active' && parsed.rosterViewMode !== 'graduates') {
+    parsed.rosterViewMode = 'active';
+    parsed._migratedOnce = true;
+  }
+  if (parsed.graduateFilterYear === undefined || parsed.graduateFilterYear === null) {
+    parsed.graduateFilterYear = 'all';
+    parsed._migratedOnce = true;
+  } else {
+    parsed.graduateFilterYear = String(parsed.graduateFilterYear);
+  }
+  if (!Array.isArray(parsed.graduates)) {
+    parsed.graduates = [];
+    parsed._migratedOnce = true;
+  } else {
+    parsed.graduates.forEach(g => {
+      if (!g || typeof g !== 'object') return;
+      g.isGraduate = true;
+      if (ensurePlayerSubAndHands(g)) parsed._migratedOnce = true;
+      if (ensurePlayerAffection(g, DEFAULT_PLAYER_AFFECTION)) parsed._migratedOnce = true;
+      if (ensurePlayerAbilities(g)) parsed._migratedOnce = true;
+      if (ensurePlayerMemoAndGrowth(g)) parsed._migratedOnce = true;
+      if (g.role === 'pitcher') syncPitchArray(g);
+    });
+  }
+  if (typeof parsed.lastDraftYear !== 'number') {
+    parsed.lastDraftYear = 0;
+    parsed._migratedOnce = true;
+  }
+  if (typeof parsed.lastGraduationYear !== 'number') {
+    parsed.lastGraduationYear = 0;
+    parsed._migratedOnce = true;
+  }
+  if (parsed.pendingDraftReport === undefined) parsed.pendingDraftReport = null;
+  if (parsed.pendingGraduationCeremony === undefined) parsed.pendingGraduationCeremony = null;
+  if (parsed.pendingHomecoming === undefined) parsed.pendingHomecoming = null;
+  if (!Array.isArray(parsed.homecomingVisitedWindows)) {
+    parsed.homecomingVisitedWindows = [];
+    parsed._migratedOnce = true;
+  }
+  if (typeof parsed.lastHomecomingRollWeek !== 'number') {
+    parsed.lastHomecomingRollWeek = -1;
+    parsed._migratedOnce = true;
+  }
   if (!parsed.eventFlags || typeof parsed.eventFlags !== 'object') {
     parsed.eventFlags = { summerPrefWon: false, autumnPrefWon: false };
     parsed._migratedOnce = true;
@@ -233,6 +290,13 @@ function migrateState(parsed) {
   }
   if (parsed.pendingSeasonalEvent === undefined) {
     parsed.pendingSeasonalEvent = null;
+  }
+  if (typeof parsed.lastAdvisorNoticeWeek !== 'number') {
+    parsed.lastAdvisorNoticeWeek = -1;
+    parsed._migratedOnce = true;
+  }
+  if (parsed.pendingAdvisorWeekNotice === undefined) {
+    parsed.pendingAdvisorWeekNotice = null;
   }
   if (!Array.isArray(parsed.pendingAwakenings)) {
     parsed.pendingAwakenings = [];
@@ -277,6 +341,16 @@ function migrateState(parsed) {
   if (typeof parsed.awardsSelectedYear !== 'number' || parsed.awardsSelectedYear < 1) {
     parsed.awardsSelectedYear = curScoutYear;
   }
+  if (typeof parsed.schoolRankRetroChecked !== 'boolean') {
+    if (typeof applyRetroactiveSchoolRankUpgrade === 'function') {
+      applyRetroactiveSchoolRankUpgrade(parsed);
+    }
+    parsed.schoolRankRetroChecked = true;
+    parsed._migratedOnce = true;
+  }
+  if (typeof parsed.pendingRankRetroNotice === 'undefined') {
+    parsed.pendingRankRetroNotice = null;
+  }
   if (parsed.match && typeof parsed.match === 'object') {
     if (typeof parsed.match.oppBatterIdx !== 'number' || isNaN(parsed.match.oppBatterIdx)) {
       parsed.match.oppBatterIdx = 0;
@@ -319,23 +393,28 @@ function saveState() {
 }
 
 function playTone(freq, dur) {
-  if (!state.soundOn) return;
+  if (!state.soundOn || (typeof document !== 'undefined' && document.hidden)) return;
   try {
     if (!audioCtx) {
       const Ctx = window.AudioContext || window.webkitAudioContext;
       if (!Ctx) return;
       audioCtx = new Ctx();
     }
-    if (audioCtx.state === 'suspended') audioCtx.resume();
+    if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') {
+      audioCtx.resume().catch(() => {});
+    }
+    if (audioCtx.state !== 'running') return;
+    const now = audioCtx.currentTime;
     const osc = audioCtx.createOscillator();
     const g = audioCtx.createGain();
-    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-    g.gain.setValueAtTime(0.07, audioCtx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    osc.frequency.setValueAtTime(freq, now);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.09, now + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.001, now + Math.max(0.02, dur));
     osc.connect(g);
     g.connect(audioCtx.destination);
-    osc.start();
-    osc.stop(audioCtx.currentTime + dur);
+    osc.start(now);
+    osc.stop(now + Math.max(0.025, dur + 0.005));
   } catch (e) {}
 }
 

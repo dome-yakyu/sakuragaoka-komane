@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#E94E89">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="マド甲">
@@ -62,10 +62,13 @@
             <span class="power-sparkle" aria-hidden="true">✦</span>
           </div>
         </div>
-        <div class="ap-pill" id="top-ap-pill">
-          <span class="ap-pill-lbl" id="ap-pill-lbl">今週の行動</span>
-          <div class="ap-dots" id="ap-dots-wrap"></div>
-          <span class="ap-rem-label" id="ap-rem-text">残り4回</span>
+        <div class="top-right-stack">
+          <div class="ap-pill" id="top-ap-pill">
+            <span class="ap-pill-lbl" id="ap-pill-lbl">今週の行動</span>
+            <div class="ap-dots" id="ap-dots-wrap"></div>
+            <span class="ap-rem-label" id="ap-rem-text">残り4回</span>
+          </div>
+          <button type="button" class="btn-home-skip" id="btn-home-skip">今週をスキップ</button>
         </div>
       </header>
     </div>
@@ -98,7 +101,7 @@
             </div>
           </div>
 
-          <!-- Bottom Overlay Dock: 2x2 Glossy 3D Buttons (No Pickup Strip in Ver1.7.3) -->
+          <!-- Bottom Overlay Dock: 2x2 Glossy 3D Buttons -->
           <div class="home-bottom-dock">
             <div id="tournament-week-panel" class="tournament-week-panel hidden"></div>
             <div class="cmd-action-grid" id="cmd-action-grid">
@@ -136,7 +139,8 @@
                   </div>
                   <div class="cmd-text-col">
                     <div class="cmd-title">全国スカウト</div>
-                    <div class="cmd-cost-line cmd-cost-two-line">同地方：行動2回<br>別地方：行動3回</div>
+                    <div class="cmd-cost-line cmd-cost-two-line" id="act-scout-cost">同地方：行動2回<br>別地方：行動3回</div>
+                    <div class="cmd-disabled-reason hidden" id="act-scout-reason"></div>
                     <div class="cmd-desc hidden" id="act-scout-desc">47都道府県から新星を発掘</div>
                   </div>
                 </div>
@@ -174,7 +178,7 @@
             <span class="sec-title-left"><span class="title-bar"></span><span id="lineup-opp-title">試合前オーダー編成</span></span>
             <span class="sec-title-actions">
               <button type="button" class="btn-3d-blue" id="btn-auto-lineup">おすすめ順</button>
-              <button type="button" class="mini-btn hidden" id="btn-lineup-back" style="color:var(--navy); background:#eef3fb; border-color:#cbd8ec;">戻る</button>
+              <button type="button" class="btn-3d-blue btn-back hidden" id="btn-lineup-back">戻る</button>
             </span>
           </h2>
           <div class="starter-card" id="starter-card">
@@ -184,9 +188,10 @@
             </div>
             <div id="starter-face-wrap"></div>
             <div class="lineup-main-col">
-              <div class="lineup-name-row" style="gap: var(--space-1);">
-                <select id="starter-select" style="flex:1; min-width:0; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); border:1px solid rgba(255,255,255,0.28); background:rgba(0,0,0,0.35); color:#ffffff; font-size: var(--text-caption); font-weight:900;"></select>
+              <div class="lineup-name-row" style="gap: var(--space-1); flex-wrap:wrap;">
+                <select id="starter-select" style="flex:1; min-width:110px; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); border:1px solid rgba(255,255,255,0.28); background:rgba(0,0,0,0.35); color:#ffffff; font-size: var(--text-caption); font-weight:900;"></select>
                 <span id="starter-cond-arrow" style="flex-shrink:0;"></span>
+                <span id="starter-ovr-badge" class="roster-overall-badge lineup-ovr-badge"></span>
               </div>
               <div class="lineup-stats-grid" id="starter-stats-grid"></div>
             </div>
@@ -215,7 +220,7 @@
           <div class="scoreboard-scroll">
             <table class="scoreboard">
               <thead id="scoreboard-head">
-                <tr><th class="team-col">チーム</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th class="total-col">計</th></tr>
+                <tr><th class="team-col">チーム</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th class="total-col">計</th><th class="stat-col">安</th><th class="stat-col">失</th></tr>
               </thead>
               <tbody id="scoreboard-body"></tbody>
             </table>
@@ -367,21 +372,21 @@
           <div class="settings-row">
             <div>
               <div style="font-size:12px; font-weight:800; color:var(--navy);">7月1週へスキップ</div>
-              <div style="font-size: var(--text-caption); color:var(--text-muted);">今年の7月第1週まで自動で進めます</div>
+              <div style="font-size: var(--text-caption); color:var(--text-muted);">今年度7月第1週まで自動で進めます</div>
             </div>
             <button type="button" class="btn-3d-blue" id="btn-skip-july">7月1週へスキップ</button>
           </div>
           <div class="settings-row">
             <div>
               <div style="font-size:12px; font-weight:800; color:var(--navy);">9月1週へスキップ</div>
-              <div style="font-size: var(--text-caption); color:var(--text-muted);">今年の9月第1週まで自動で進めます</div>
+              <div style="font-size: var(--text-caption); color:var(--text-muted);">今年度9月第1週まで自動で進めます</div>
             </div>
             <button type="button" class="btn-3d-blue" id="btn-skip-sept">9月1週へスキップ</button>
           </div>
           <div class="settings-row">
             <div>
               <div style="font-size:12px; font-weight:800; color:var(--navy);">3月4週へスキップ</div>
-              <div style="font-size: var(--text-caption); color:var(--text-muted);">今年の3月第4週まで自動で進めます</div>
+              <div style="font-size: var(--text-caption); color:var(--text-muted);">今年度3月第4週まで自動で進めます</div>
             </div>
             <button type="button" class="btn-3d-blue" id="btn-skip-march">3月4週へスキップ</button>
           </div>
@@ -429,9 +434,16 @@
   <!-- Fullscreen Home Prefecture Select Overlay -->
   <div id="home-pref-overlay" class="week-overlay hidden" style="z-index:95;" role="dialog" aria-modal="true"></div>
 
-  <!-- Fullscreen Awakening & Seasonal Event Overlays -->
+  <!-- Fullscreen Retroactive School Rank Notice Overlay (One-Time for Existing Saves) -->
+  <div id="rank-retro-overlay" class="week-overlay hidden" style="z-index:94;" role="dialog" aria-modal="true" aria-label="学校の格 遡及適用のお知らせ"></div>
+
+  <!-- Fullscreen Awakening, Advisor Important-Week Notice & Seasonal Event Overlays -->
   <div id="awakening-overlay" class="week-overlay hidden" style="z-index:94;" role="dialog" aria-modal="true"></div>
+  <div id="advisor-week-notice-overlay" class="week-overlay hidden" style="z-index:93;" role="dialog" aria-modal="true" aria-label="重要な週のお知らせ"></div>
   <div id="seasonal-event-overlay" class="week-overlay hidden" style="z-index:93;" role="dialog" aria-modal="true"></div>
+  <div id="draft-overlay" class="week-overlay hidden" style="z-index:93;" role="dialog" aria-modal="true" aria-label="プロ野球ドラフト会議"></div>
+  <div id="graduation-overlay" class="week-overlay grad-overlay-root hidden" style="z-index:93;" role="dialog" aria-modal="true" aria-label="卒業式"></div>
+  <div id="homecoming-overlay" class="week-overlay hidden" style="z-index:93;" role="dialog" aria-modal="true" aria-label="卒業生の帰省訪問"></div>
 
   <!-- Fullscreen Week Transition Overlay -->
   <div id="week-transition-overlay" class="week-overlay hidden" role="dialog" aria-modal="true"></div>

@@ -779,7 +779,7 @@ function advanceToNextWeek(opts) {
     p.condition = newC;
     if (newC !== oldC) {
       const info = CONDITION_LEVELS[newC];
-      condChanges.push({ name: p.name, label: info.label, arrow: info.arrow, color: info.color });
+      condChanges.push({ name: p.name, condId: newC, label: info.label, arrow: info.arrow, color: info.color });
     }
     if ((state.weekIndex % 4) === 0 || !Array.isArray(p.growthHistory) || p.growthHistory.length === 0) {
       recordPlayerGrowthSnapshot(p, state.weekIndex);
@@ -795,11 +795,15 @@ function advanceToNextWeek(opts) {
   } else {
     const scheduledEv = getScheduledEventForWeek(weekInYear, state);
     const seasonalEv = getSeasonalEventDefForWeek(weekInYear);
+    const hasGradForCurYear = Array.isArray(state.graduates) && state.graduates.some(g => g && g.gradYear === nextYear);
     if (scheduledEv) {
-      triggerMatch = { oppName: scheduledEv.oppName, oppPower: scheduledEv.oppPower, eventId: scheduledEv.eventId };
       scheduleText = scheduledEv.scheduleText;
     } else if (seasonalEv) {
       scheduleText = seasonalEv.scheduleNotice;
+    } else if (weekInYear === 42 && hasGradForCurYear) {
+      scheduleText = '📣 今週は【プロ野球ドラフト会議】です！（OKで指名発表へ）';
+    } else if (weekInYear === 44 && hasGradForCurYear) {
+      scheduleText = '🌸 今週は【卒業式】です！（OKで3年生の進路を見送りましょう）';
     }
   }
 
